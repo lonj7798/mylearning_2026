@@ -52,3 +52,6 @@
 
 ## Q9. controller가 problem을 고르는 problem bank(curriculum)는 어떻게 확보하는가? (2026-12-07)
 **Kernel:** ch-02와 Rocket post는 다루지 않는다. controller가 "selects a problem from the curriculum"(L32)하고 mixture에서 problem을 받는다(L49)는 것까지만 나온다. 확보 방법은 ch-09 §2(sourcing), §3(reference answer), §8(pass-rate difficulty)에 있다. 출처 유형: 기존 dataset(NuminaMath 859K → Big-Math 251K), web/forum 재가공(General-Reasoner ~5M → ~230K), 문서 파이프라인(MAI-Thinking-1 STEM Mix: OCR → QA pairing → curation → 4-tier difficulty scoring, >5M samples, [[mai-thinking-1]] Sec. 3.2.1), vendor/targeted(competitive programming 160k), procedural generator. 공통으로 verifiability, 중복/contamination, difficulty filter를 거친다. sales 적용: ch-09 §10.
+
+## Q10. GRPO advantage의 "부호"란? 실패 rollout을 지우면 무엇을 잃는가? (2026-12-07)
+**Kernel:** A_i > 0이면 그 rollout token의 확률을 올리고, A_i < 0이면 내린다. 예: G = 4, banned-word reward (1, 1, 1, 0). mean 0.75, std ≈ 0.433. 깨끗한 통화 A = +0.58, banned 통화 A = −1.73. banned 통화를 지우면 (1, 1, 1)만 남는다. std = 0이므로 A = 0이 되고, negative 신호뿐 아니라 positive 신호도 사라진다. 이것이 Rocket의 "drop failed rollouts"가 감수하는 baseline 편향 비용과 같은 구조다(ch-04).

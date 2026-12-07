@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocket의 Async Loop (비동기 루프)</title>
+<style>
+:root{
+  --bg:#fbfbfa; --fg:#1d1d1f; --muted:#5f6368; --panel:#ffffff; --line:#c9ccd1;
+  --node:#eef1f5; --node-stroke:#9aa3ae; --cpu:#e8f0fe; --gpu:#fdecea; --store:#eef7ee; --env:#fff4e0;
+  --hl:#d93025; --hl-fill:#ffe3df; --edge:#8a9099; --accent:#1a73e8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#17181a; --fg:#e8eaed; --muted:#a0a4aa; --panel:#202124; --line:#3c4043;
+    --node:#2a2c30; --node-stroke:#5f6368; --cpu:#1f2b3d; --gpu:#3a2423; --store:#1f3323; --env:#3a2f1c;
+    --hl:#ff7a6b; --hl-fill:#4a2622; --edge:#8a9099; --accent:#8ab4f8;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#17181a; --fg:#e8eaed; --muted:#a0a4aa; --panel:#202124; --line:#3c4043;
+  --node:#2a2c30; --node-stroke:#5f6368; --cpu:#1f2b3d; --gpu:#3a2423; --store:#1f3323; --env:#3a2f1c;
+  --hl:#ff7a6b; --hl-fill:#4a2622; --edge:#8a9099; --accent:#8ab4f8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 2px}
+p.sub{color:var(--muted);margin:0 0 12px;font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button,.ctl button{border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:14px}
+.tabs button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.ctl .count{color:var(--muted);font-size:13px;margin-left:4px}
+svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.node rect{stroke:var(--node-stroke);stroke-width:1.2}
+.node text{fill:var(--fg);font-size:13px}
+.node .t{font-weight:600}
+.node .s{fill:var(--muted);font-size:11px}
+.node.on rect{stroke:var(--hl);stroke-width:2.6;fill:var(--hl-fill)}
+.edge{stroke:var(--edge);stroke-width:1.4;fill:none;opacity:.55}
+.edge.on{stroke:var(--hl);stroke-width:3;opacity:1}
+.elab{fill:var(--muted);font-size:10.5px}
+.elab.on{fill:var(--hl);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:10px}
+.panel h2{font-size:16px;margin:0 0 6px}
+.panel .moves{margin:6px 0}
+.panel .src{color:var(--muted);font-size:12.5px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid var(--node-stroke);vertical-align:-2px;margin-right:4px}
+ol.list{font-size:13px;color:var(--muted);padding-left:20px;margin:6px 0 0}
+ol.list li.cur{color:var(--fg);font-weight:600}
+ol.list li{cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Rocket의 Async Loop (비동기 루프)를 메시지별로 따라가기</h1>
+<p class="sub">‘RL infrastructure at Microsoft AI’ (2026년 11월) Fig. 1의 번호와 2–4쪽의 설명을 따른다. Rocket v1은 MAI-Thinking-1 보고서 Sec. 3.6, GPU 공유 동기식 루프는 slime의 커밋 79aa41a <code>train.py</code> L47–93을 참조했다.</p>
+<div class="tabs" role="group" aria-label="루프 유형">
+  <button id="tabA" aria-pressed="true">Rocket의 Async Loop (비동기 루프, Fig. 1)</button>
+  <button id="tabB" aria-pressed="false">Colocated Synchronous Loop (GPU 공유 동기식 루프, verl HYBRID / slime --colocate)</button>
+</div>
+<div class="ctl">
+  <button id="prev" aria-label="이전 단계">◀ 이전</button>
+  <button id="next" aria-label="다음 단계">다음 ▶</button>
+  <button id="play">재생</button>
+  <button id="reset">초기화</button>
+  <span class="count" id="count"></span>
+</div>
+<svg id="svg" viewBox="0 0 900 470" role="img" aria-label="구성 요소 도표"></svg>
+<div class="legend">
+  <span><span class="sw" style="background:var(--cpu)"></span>CPU 풀</span>
+  <span><span class="sw" style="background:var(--gpu)"></span>GPU 풀</span>
+  <span><span class="sw" style="background:var(--store)"></span>Rollout Store (롤아웃 저장소, 하드웨어 미공개)</span>
+  <span><span class="sw" style="background:var(--env)"></span>실행 환경</span>
+  <span>빨간색은 현재 단계의 구성 요소와 경로</span>
+</div>
+<div class="panel" aria-live="polite">
+  <h2 id="ptitle"></h2>
+  <div class="moves" id="pmoves"></div>
+  <div class="src" id="psrc"></div>
+</div>
+<div class="panel">
+  <strong>전체 단계</strong> (단계를 클릭하면 이동)
+  <ol class="list" id="list"></ol>
+</div>
+</main>
+<script>
+(function(){
+const NS="http://www.w3.org/2000/svg";
+const svg=document.getElementById("svg");
+const A={
+ nodes:[
+  {id:"ctl",x:20,y:30,w:180,h:96,fill:"cpu",t:"(1) Controller",s:["문제 선택 및 작업 승인", "필터링 및 학습 구간 구성"]},
+  {id:"pw",x:330,y:30,w:190,h:96,fill:"cpu",t:"(2) Problem Worker",s:["요청 실행", "그룹 채점과 Advantage 계산"]},
+  {id:"rw",x:650,y:30,w:230,h:96,fill:"cpu",t:"(3) Rollout Worker",s:["Agent Loop와 도구 호출 분배기", "Rollout별 Grader"]},
+  {id:"smp",x:690,y:200,w:190,h:96,fill:"gpu",t:"(4) Sampler",s:["Router (CPU)", "SGLang (GPU) Prefill / Decode"]},
+  {id:"env",x:400,y:200,w:200,h:96,fill:"env",t:"(5) 실행 환경",s:["Sandbox (샌드박스) 실행 (SEE)", "검색과 MCP 도구 서비스"]},
+  {id:"st",x:330,y:340,w:190,h:90,fill:"store",t:"Rollout Store",s:["토큰과 로그 확률", "모델 턴 데이터"]},
+  {id:"lrn",x:20,y:340,w:180,h:90,fill:"gpu",t:"(6) Learner",s:["정책 갱신", "GPU 풀"]},
+  {id:"rt",x:580,y:340,w:300,h:90,fill:"node",t:"런타임 관리와 복구",s:["Worker 상태와 학습 진행 상황", "Checkpoint에 Controller와 Learner 상태 저장"]}
+ ],
+ edges:[
+  {id:"c2p",d:"M200 62 L330 62",lab:"문제",lx:265,ly:56},
+  {id:"p2c",d:"M330 100 L200 100",lab:"결과 + Advantage",lx:265,ly:116},
+  {id:"p2r",d:"M520 62 L650 62",lab:"Rollout 요청",lx:585,ly:56},
+  {id:"r2p",d:"M650 100 L520 100",lab:"점수 + 참조",lx:585,ly:116},
+  {id:"r2s",d:"M820 126 L830 200",lab:"문맥 + 설정",lx:845,ly:150,a:"middle"},
+  {id:"s2r",d:"M770 200 L760 126",lab:"토큰 / 로그 확률 / 버전",lx:752,ly:176,a:"end"},
+  {id:"r2e",d:"M690 126 L560 200",lab:"실행 / 상태 확인",lx:560,ly:150,a:"end"},
+  {id:"e2r",d:"M590 200 L705 126",lab:"",lx:0,ly:0},
+  {id:"r2st",d:"M665 126 C640 260 600 330 520 370",lab:"궤적 데이터",lx:600,ly:326,a:"start"},
+  {id:"c2l",d:"M110 126 L110 340",lab:"학습 구간 참조 + Advantage",lx:118,ly:240,a:"start"},
+  {id:"st2l",d:"M330 385 L200 385",lab:"토큰 ID + 로그 확률",lx:265,ly:378},
+  {id:"l2s",d:"M110 430 L110 455 L892 455 L892 248 L880 248",lab:"갱신된 모델 가중치 (Controller가 전송 시작)",lx:500,ly:449}
+ ],
+ steps:[
+  {t:"1. Controller가 문제를 선택한다",n:["ctl","pw"],e:["c2p"],m:"Controller (제어기)는 Curriculum (커리큘럼)의 문제 분포에서 문제 하나를 뽑아 실행을 승인하고 Problem Worker (문제 워커)에 보낸다. 문제는 수행할 과제이고 Rollout (롤아웃)은 그 과제를 수행하는 한 번의 시도다.",s:"Rocket 2쪽, Fig. 1의 (1)→(2)."},
+  {t:"2. Problem Worker가 그룹의 Rollout 요청을 보낸다",n:["pw","rw"],e:["p2r"],m:"GRPO Group (그룹)의 Rollout마다 요청 하나를 보낸다. Rocket v1에서는 먼저 16개를 요청하고 Pass Rate (통과율)를 확인한 뒤 128개를 더 요청했다 (G = 128, G_early = 16). 각 Problem Worker와 Rollout Worker (롤아웃 워커)는 요청을 여러 개 동시에 처리한다.",s:"Rocket 2쪽, MAI-Thinking-1 Sec. 3.6.2와 Sec. 3.1.5."},
+  {t:"3. Agent Loop가 모델 응답을 요청한다",n:["rw","smp"],e:["r2s"],m:"Rollout Worker는 문맥과 샘플링 설정을 Router (라우터)에 보낸다. Router는 부하를 분산해 SGLang 서버에 요청을 배정한다. Rollout Worker는 담당하는 모든 Rollout의 상태를 저장한다.",s:"Rocket post p. 3; Fig. 1 step (4)."},
+  {t:"4. Sampler가 토큰, Log-Probability, 버전을 반환한다",n:["smp","rw"],e:["s2r"],m:"Sampler (샘플러)는 생성한 토큰, 샘플링 Log-Probability (로그 확률), 사용한 가중치 버전을 돌려준다. 버전을 기록하면 토큰별 Staleness (정책 버전 지연)를 구할 수 있다(ch-03). Rocket v1에서는 실행 도중 실패한 요청을 다른 Replica (복제본)에서 다시 시도해 Rollout이 유실되지 않게 한다.",s:"Fig. 1 arrow label; MAI-Thinking-1 Sec. 3.6.4."},
+  {t:"5. Tool Call을 실행 환경으로 전달한다",n:["rw","env"],e:["r2e"],m:"Tool Dispatcher (도구 호출 분배기)는 파싱한 Tool Call (도구 호출)을 샌드박스 실행 환경(SEE), 검색 서비스 또는 MCP 도구로 전달한다.",s:"Rocket 3쪽, Fig. 1의 (5)."},
+  {t:"6. Observation이 돌아오면 루프를 반복한다",n:["env","rw","smp"],e:["e2r","r2s","s2r"],m:"도구가 반환한 Observation (관측값)은 다음 모델 호출의 Context (문맥)에 포함된다. Agent가 작업을 마치거나 설정된 한도에 도달할 때까지 3–6단계를 반복한다. Rollout마다 걸린 턴 수의 중앙값은 지시 이행과 수학에서 1턴, 소프트웨어 엔지니어링에서 249턴이다. Fig. 4에서 가장 느린 Rollout은 784턴이 걸렸다.",s:"Rocket 3–4쪽 (Fig. 2), 6쪽 (Fig. 4)."},
+  {t:"7. Rollout별 Grader가 Trajectory를 채점한다",n:["rw"],e:[],m:"Rollout 하나만으로 평가할 수 있는 Grader (채점기)는 Rollout Worker에서 실행한다. 필요한 경우 샌드박스에서 테스트하는 등 실행 환경의 상태도 확인한다.",s:"Rocket post p. 3; MAI-Thinking-1 Sec. 3.6.3."},
+  {t:"8. Trajectory 데이터를 Rollout Store에 저장한다",n:["rw","st"],e:["r2st"],m:"Rollout Worker는 토큰 ID, 샘플링 Log-Probability, 모델 턴 데이터를 Rollout Store (롤아웃 저장소)에 기록한다. 이 데이터는 Problem Worker나 Controller를 경유하지 않는다.",s:"Rocket post p. 3; Fig. 1 'Store payloads'."},
+  {t:"9. 점수와 참조를 Problem Worker에 돌려준다",n:["rw","pw"],e:["r2p"],m:"점수와 저장된 Rollout의 참조만 돌려준다. Problem Worker는 그룹의 모든 Rollout이 반환되거나 실패해 제외될 때까지 기다린다(ch-04).",s:"Rocket post p. 3."},
+  {t:"10. 그룹을 채점하고 GRPO Advantage를 구한다",n:["pw"],e:[],m:"Problem Worker는 그룹의 모든 Rollout을 모아 Group Grader (그룹 채점기)로 평가한다. 예를 들어 LLM을 이용해 답변을 쌍대 비교할 수 있다. 이어서 그룹에 속한 각 Rollout의 Advantage (어드밴티지)를 계산한다. 그룹 전체를 기다려야 하는 이 Group Barrier (그룹 동기화 지점)의 영향은 ch-03과 ch-04에서 측정한다.",s:"Rocket 3쪽, MAI-Thinking-1 Sec. 3.6.2–3.6.3."},
+  {t:"11. 결과와 Advantage를 Controller에 돌려준다",n:["pw","ctl"],e:["p2c"],m:"Controller가 그룹의 결과와 Advantage를 받는다.",s:"Rocket post p. 3."},
+  {t:"12. Controller가 Training Segment를 골라 Batch를 구성한다",n:["ctl","lrn"],e:["c2l"],m:"Controller는 조건을 충족하는 데이터를 고르고 Training Segment (학습 구간)를 묶어 Learner용 Batch를 구성한다. Segment는 모델 턴이 하나 이상 들어 있는 학습 예제다. 토큰 데이터는 저장소에 남겨 두고, Batch에는 Segment 참조와 Advantage만 담는다. Fig. 4에서는 완료된 그룹이 Controller 큐에서 12초 동안 대기했다.",s:"Rocket 3, 7쪽."},
+  {t:"13. Learner가 토큰과 샘플링 로그 확률을 읽는다",n:["st","lrn"],e:["st2l"],m:"Learner (학습기)는 참조가 가리키는 Segment의 Token ID와 샘플링 로그 확률을 Rollout Store에서 직접 가져온다.",s:"Rocket 3쪽, Fig. 1의 (6)."},
+  {t:"14. 정책을 갱신하고 가중치를 전송한다",n:["lrn","smp","ctl"],e:["l2s"],m:"Learner가 정책을 갱신한다. Controller는 주기적으로 Weight Transfer (가중치 전송)를 시작해 Sampler에 새 가중치를 반영한다. Fig. 4에서는 Learner의 4스텝마다 동기화했고 전송 한 번이 15초 걸렸다(ch-05).",s:"Rocket post p. 4, p. 6–7."},
+  {t:"15. 실행을 감독하고 복구 Checkpoint를 저장한다",n:["rt","ctl","lrn"],e:[],m:"Recovery Checkpoint (복구 체크포인트)에 Learner와 Controller 상태를 보관한다. 런타임 관리 구성 요소가 Worker 상태와 학습 진행을 관찰하고 복구와 자원 할당을 조율한다. Learner 장애가 발생하면 약 5분 내에 재구성해 가동 중인 Controller에 다시 연결한다(ch-20).",s:"Rocket post p. 4, p. 11."}
+ ]
+};
+const B={
+ nodes:[
+  {id:"ds",x:30,y:40,w:220,h:96,fill:"cpu",t:"Rollout Manager / Data Buffer",s:["프롬프트와 n개 샘플로 구성된 그룹", "동적 필터"]},
+  {id:"gpu",x:330,y:30,w:330,h:270,fill:"gpu",t:"공유 GPU 풀",s:["Rollout Engine과 Trainer", "같은 GPU를 번갈아 사용"]},
+  {id:"eng",x:360,y:90,w:270,h:80,fill:"gpu",t:"Rollout Engine (SGLang / vLLM)",s:["Batch 전체 생성"]},
+  {id:"trn",x:360,y:200,w:270,h:80,fill:"gpu",t:"Trainer (Megatron / FSDP)",s:["Batch로 학습"]},
+  {id:"rm",x:720,y:90,w:160,h:80,fill:"env",t:"Reward / Verifier",s:["샘플 채점"]},
+  {id:"ck",x:30,y:340,w:220,h:80,fill:"node",t:"Checkpoint (선택)",s:["save_interval"]},
+  {id:"ws",x:330,y:340,w:330,h:80,fill:"node",t:"Weight Sync (가중치 동기화)",s:["새 작업 승인 일시 중지 → 갱신 → 승인 재개"]}
+ ],
+ edges:[
+  {id:"d2e",d:"M250 100 L360 120",lab:"프롬프트",lx:300,ly:100},
+  {id:"e2r",d:"M630 130 L720 130",lab:"샘플",lx:675,ly:122},
+  {id:"r2d",d:"M800 90 C800 10 140 10 140 40",lab:"보상 → rollout_data_ref",lx:470,ly:22},
+  {id:"d2t",d:"M140 136 C140 240 300 240 360 240",lab:"rollout_data_ref",lx:250,ly:232},
+  {id:"t2c",d:"M360 270 C200 300 140 300 140 340",lab:"",lx:0,ly:0},
+  {id:"t2w",d:"M495 280 L495 340",lab:"",lx:0,ly:0},
+  {id:"w2e",d:"M660 380 C720 380 720 150 630 150",lab:"새 가중치",lx:740,ly:290}
+ ],
+ steps:[
+  {t:"1. 전체 Batch를 생성한다",n:["ds","eng","rm"],e:["d2e","e2r","r2d"],m:"rollout_manager.generate(rollout_id)는 그룹을 rollout_batch_size개 생성한다. 각 그룹에는 샘플 n_samples_per_prompt개와 그 보상이 들어 있다. 승인된 샘플 중 가장 느린 샘플이 끝나야 Step을 마칠 수 있다. slime의 설명에 따르면 샘플 길이가 제각각이면 동기화 지점에서 기다리는 비용이 특히 커진다.",s:"slime@79aa41a train.py L51, sglang_rollout.py L530–571, docs/en/advanced/rl-systems.md L31."},
+  {t:"2. Rollout Engine의 GPU 메모리를 비운다",n:["eng","gpu"],e:[],m:"--colocate를 사용하면 offload_rollout 기본값은 True다. Rollout Engine이 GPU 메모리를 해제해 Trainer (학습기)가 같은 GPU를 쓸 수 있게 한다.",s:"slime@79aa41a train.py L53–54; slime/utils/arguments.py L2141–2154."},
+  {t:"3. Batch로 학습한다",n:["trn","ds"],e:["d2t"],m:"Actor는 Rollout 데이터의 Ray Object Reference (객체 참조)를 사용해 학습한다. 모든 샘플을 직전 갱신의 가중치로 생성했으므로 가중치 버전 단위 Staleness는 0이다.",s:"slime@79aa41a train.py L59–67."},
+  {t:"4. 큐 용량을 반환하고 필요하면 Checkpoint를 저장한다",n:["trn","ck"],e:["t2c"],m:"training_completed로 큐 용량을 반환한다. save_checkpoint는 저장 주기마다 실행한다.",s:"slime@79aa41a train.py L71–83."},
+  {t:"5. 새 작업 승인을 멈추고 가중치를 갱신한 뒤 재개한다",n:["trn","ws","eng"],e:["t2w","w2e"],m:"pause_rollout_admission → actor_model.update_weights() → resume_rollout_admission. verl의 HYBRID 모드도 Rollout Engine과 Trainer가 GPU를 공유하며, 가중치를 동기화하면서 실행 문맥을 전환한다. On-Policy (현재 정책 기반) 학습에 쓰인다.",s:"slime@79aa41a train.py L85–93, verl@8357f1e verl/workers/rollout/replica.py L68–72."},
+  {t:"6. 다음 rollout_id에서 같은 GPU로 생성과 학습을 반복한다",n:["gpu"],e:[],m:"한 라운드에 약 t_R + t_T + t_W가 걸린다. GPU 풀을 분리한 비동기 설계는 이상적인 경우 max(t_R, t_T) + t_W에 가까워질 수 있다. 이 식은 이론적 하한이다. 실제로 verl V1은 같은 노드 4개에서 동기식으로 150 Step을 실행하는 데 22.79시간, separate_async 방식에서는 14.10시간이 걸렸다.",s:"slime docs rl-systems.md L21–31, verl@8357f1e docs/advance/v1_async_trainer.md L288–292."}
+ ]
+};
+let cur=A, idx=0, timer=null;
+function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function draw(){
+  svg.innerHTML="";
+  const defs=el("defs",{});
+  const mk=el("marker",{id:"arr",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+  const p=el("path",{d:"M0 0 L10 5 L0 10 z",fill:"var(--edge)"}); mk.appendChild(p); defs.appendChild(mk);
+  const mk2=el("marker",{id:"arrh",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+  mk2.appendChild(el("path",{d:"M0 0 L10 5 L0 10 z",fill:"var(--hl)"})); defs.appendChild(mk2);
+  svg.appendChild(defs);
+  const st=cur.steps[idx];
+  cur.nodes.forEach(n=>{
+    const g=el("g",{class:"node"+(st.n.includes(n.id)?" on":"")});
+    g.appendChild(el("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:8,fill:"var(--"+n.fill+")"}));
+    const t=el("text",{x:n.x+10,y:n.y+22,class:"t"}); t.textContent=n.t; g.appendChild(t);
+    n.s.forEach((s,i)=>{const tt=el("text",{x:n.x+10,y:n.y+42+i*16,class:"s"}); tt.textContent=s; g.appendChild(tt);});
+    svg.appendChild(g);
+  });
+  cur.edges.forEach(e=>{
+    const on=st.e.includes(e.id);
+    svg.appendChild(el("path",{d:e.d,class:"edge"+(on?" on":""),"marker-end":on?"url(#arrh)":"url(#arr)"}));
+    if(e.lab){const t=el("text",{x:e.lx,y:e.ly,class:"elab"+(on?" on":""),"text-anchor":e.a||"middle"});t.textContent=e.lab;svg.appendChild(t);}
+  });
+  document.getElementById("ptitle").textContent=st.t;
+  document.getElementById("pmoves").textContent=st.m;
+  document.getElementById("psrc").textContent="출처 "+st.s;
+  document.getElementById("count").textContent=(idx+1)+" / "+cur.steps.length+"단계";
+  const list=document.getElementById("list"); list.innerHTML="";
+  cur.steps.forEach((s,i)=>{const li=document.createElement("li");li.textContent=s.t.replace(/^\d+\.\s*/,"");if(i===idx)li.className="cur";li.onclick=()=>{idx=i;draw();};list.appendChild(li);});
+}
+function go(d){idx=(idx+d+cur.steps.length)%cur.steps.length;draw();}
+document.getElementById("next").onclick=()=>go(1);
+document.getElementById("prev").onclick=()=>go(-1);
+document.getElementById("reset").onclick=()=>{idx=0;stop();draw();};
+function stop(){if(timer){clearInterval(timer);timer=null;document.getElementById("play").textContent="재생";}}
+document.getElementById("play").onclick=()=>{if(timer){stop();}else{timer=setInterval(()=>go(1),3200);document.getElementById("play").textContent="일시정지";}};
+function setTab(which){stop();cur=which==="A"?A:B;idx=0;
+  document.getElementById("tabA").setAttribute("aria-pressed",which==="A");
+  document.getElementById("tabB").setAttribute("aria-pressed",which==="B");draw();}
+document.getElementById("tabA").onclick=()=>setTab("A");
+document.getElementById("tabB").onclick=()=>setTab("B");
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1);});
+draw();
+})();
+</script>
+</body>
+</html>
