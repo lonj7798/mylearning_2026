@@ -28,3 +28,12 @@ Premise fixed on request: open-framework default = colocated sync.
 ## Parked
 - Grader for delayed-payoff turns without outcome reward (stage-level reward?) → ch-11/12, ch-19, capstone ch-22.
 - Measure best-prefix vs single-sample rollout gap → ch-10.
+
+---
+
+## Re-read exam (2026-12-07, closed book; Q4–Q7 pending)
+Exam = Q1 facts (10) · Q2 compounding (15) · Q3 elasticity (15) · Q4 control plane · Q5 precision · Q6 evidence · Q7 build-vs-adopt (15 each).
+- **Q1 5/10.** (a) staleness cause stated as "slow rollout engine", GRPO group wait missing; "becomes like SFT" imprecise (off-policy); elasticity half of challenge 3 missing. (b) 10.5 / 176 / 246 / 432.5 h and % ✓, base 2,490 h missing. (c) ✗ 1,056,000 is GPU-hours saved; count = 88, ≈ 1 per 28 h.
+- **Q2 9/15.** (a) per-step logprob gap → biased gradient → accumulates ✓; mismatch source limited to FP8 (post: precision, kernels, parallelism; Thinking 1 had mismatch at BF16 both sides). Feedback loop (shifted policy generates next data) not stated. (b) "optimizer amplifies/exploits the gap" ✓; but stated as "learner and sampler *weights* diverge" ✗ — comparison used identical checkpoint + inputs, the log-prob gap grew. Evidence grade (one controlled observation, no numbers, "suggests") not given.
+- **Q3 7/15.** Mixture updated from tracked performance ✓; rollouts lengthen (harder problems, self-verification, multi-turn) ✓ but not linked to GPU allocation (inference:learner ratio); no climb-vs-refinement contrast (wider capability range → more drift); unmeasured item (whether each change improved the model) missing.
+- **Subtotal 21/40.**
