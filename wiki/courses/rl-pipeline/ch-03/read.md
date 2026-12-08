@@ -103,7 +103,7 @@ The first bracket is the sampler lag. The second is the number of learner steps 
 
 - staleness = T − v = 127 − 104 = **23**: how many steps separate the policy that produced X from the policy that trains on it.
 - sampler lag = s − v = 106 − 104 = **2**: how far the sampler was already behind at generation, set by the weight-refresh interval (ch-05).
-- generation-to-training gap = T − s = 127 −106 = **21**: how many steps the learner advanced while X waited, set by rollout length, group waiting and queueing (ch-04).
+- generation-to-training gap = T − s = 127 − 106 = **21**: how many steps the learner advanced while X waited, set by rollout length, group waiting and queueing (ch-04).
 
 2 + 21 = 23. The split tells you which lever to pull: a large first term points to weight transfer, a large second term to rollout duration and group waiting.
 
