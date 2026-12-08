@@ -21,6 +21,8 @@ ch-02에서는 어느 구성 요소도 Global Barrier (전체 동기화 지점)�
 
 **대화형 도표.** [Staleness 타임라인](figures/staleness-timeline_kor.html)은 Fig. 4의 GRPO 그룹을 Learner Step 축에 재현한다. 슬라이더로 가장 느린 Rollout에 속한 토큰 하나의 생성 시점을 고르면 Sampler Lag, 대기 시간 항, 두 항의 합을 볼 수 있다. 두 번째 패널은 가정한 스텝 간격으로 가장 빠른 Rollout과 완료 시점이 중간인 Rollout의 대기 시간을 Learner Step 수로 환산한다. §2와 §3을 읽을 때 함께 볼 수 있다.
 
+![Fig. 4 그룹의 Staleness 타임라인 — 인터랙티브 figure의 정적 스냅샷](images/staleness-timeline_kor.png)
+
 ---
 
 ## §1 정의와 단위
@@ -121,6 +123,9 @@ Fig. 4 (6쪽)는 한 GRPO 그룹의 Rollout 3개가 작업을 전달받는 순�
 | 학습 | Step 127에서 함께 학습 · 3분 | Fig. 4 |
 | 가로축 | 작업 전달 이후 0–12시간 | Fig. 4 |
 
+![Rocket Fig. 4 — original](images/source/rocket-fig4.png)
+*원본 figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 6. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
+
 **자료 카드와 본문의 표기 차이.** 자료 카드 [[mai-rl-infrastructure]]는 Fig. 4를 ‘가장 느린 Rollout이 Step 104 가중치에서 24분 동안 대기했다’고 요약한다. 7쪽 본문에 따르면 Rollout 3개가 모두 첫 추론 요청을 보내기까지 24분을 기다렸다. 이 장에서는 본문을 따른다.
 
 ### 3.1 가장 느린 Rollout
@@ -158,6 +163,9 @@ Controller 대기열의 12초는 그룹을 기다린 수 시간에 비하면 영
 
 Fig. 3 (5쪽)은 Rollout마다 점을 하나씩 찍어 Staleness (가로축 0–40)와 Sampler 및 Learner의 평균 절대 Log-Probability 차이 (세로축 0–0.05)를 비교한다. 선형 적합의 결정계수는 R² = 0.76이다. Staleness가 0인 지점에는 ‘가중치가 같으면 정확히 일치’라고 표시돼 있다. 그림 설명에 따르면 Staleness가 클수록 Learner와 Sampler의 토큰 확률 차이도 크다. 본문은 Staleness가 0일 때 두 확률이 같으며, 자세한 내용은 Numerical Parity (수치 일치) 절에 있다고 설명한다 (5쪽).
 
+![Rocket Fig. 3 — original](images/source/rocket-fig3.png)
+*원본 figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 5. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
+
 이 그림은 다음 세 가지 관점에서 해석할 수 있다.
 
 1. **Parity (수치 일치)가 성립하면 확률 차이는 가중치 버전 차이에서만 생긴다.** slime 문서는 학습과 Rollout 사이의 Log-Probability 차이를 Parameter Staleness (파라미터 버전 지연)인 log p_{v_t} − log p_{v_s}와 Same-Version Engine Mismatch (동일 버전 엔진 불일치)인 log p_{v_s} − log q_{v_s}로 나눈다. 결정론적 Kernel (커널)로 줄일 수 있는 것은 둘째 항이다 (slime `rl-systems.md` L33–41). Rocket의 Bitwise Parity (비트 단위 일치)는 둘째 항을 0으로 만들므로 Staleness 0에서 확률이 정확히 일치한다. Fig. 3에서 0이 아닌 차이는 가중치가 달라지면서 생긴다. 두 엔진의 수치가 일치하지 않는 시스템에서는 곡선이 0보다 위에서 시작한다. 예를 들어 verl의 MXFP8 문서는 동기 학습에서도 BF16 Rollout의 `rollout_corr/kl`이 0.0006–0.0008이었다고 보고한다 (verl@8357f1e `docs/low_precision/mxfp8.md` L85–86).
@@ -173,6 +181,15 @@ Fig. 3 (5쪽)은 Rollout마다 점을 하나씩 찍어 Staleness (가로축 0–
 | [[scalerl]] Fig. 4b | 8B, PipelineRL | 최대 Off-Policyness (오프폴리시 정도) k = 8이 실험한 값 중 가장 좋음 | 통제 실험, 곡선 적합 |
 | [[pipelinerl]] Fig. 6 | Qwen2.5-7B, 수학 과제 | 일부 토큰의 생성 버전은 학습 버전보다 50K 샘플 넘게 뒤처졌다. 그래도 ESS (유효 표본 크기)는 기존 방식에서 G = 8일 때와 비슷했다. G = 16과 32에서는 ESS가 감소했다. | 통제 실험 |
 | [[mai-thinking-1]] Sec. 3.1.5 | Rocket v1 운영 | 지연이 추론 가중치 갱신 8회(학습 스텝 40회)를 넘는 Rollout 제외. On-Policy Freshness (온폴리시 최신성)를 조금 완화해 처리량을 크게 높임. 길이가 길 때 Off-Policyness를 줄이기 위해 LR (학습률) 9e−7 적용 | 운영 사례, Ablation (제거 실험) 결과 미공개 |
+
+![AReaL Table 2 — original](images/source/areal-async-rl-table2.png)
+*원본 figure: Fu et al., AReaL (arXiv 2505.24298), p. 9. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
+
+![AReaL Fig. 5 — original](images/source/areal-async-rl-fig5.png)
+*원본 figure: Fu et al., AReaL (arXiv 2505.24298), p. 9. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
+
+![AReaL Table 2 AIME24와 최대 Staleness — 다시 그린 chart](images/redraw-areal-table2-staleness.svg)
+*다시 그린 chart (commit 대상): 위 표에 인용한 AReaL Table 2의 AIME24 값만 사용했다. 셀마다 실행 1회이며 오차 범위는 보고되지 않았다.*
 
 AReaL의 표에서 두 가지를 확인할 수 있다.
 

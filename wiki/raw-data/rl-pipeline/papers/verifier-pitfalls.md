@@ -31,7 +31,7 @@ The paper measures three rule verifiers on responses from many models across mat
 
 **Hacking (§5.2, App. L).** Dominant exploits: "Single Symbol" (e.g., `{`) and "Gibberish". With the trained verifier, Skywork-OR1 performance fell from 58.7 to 55.5 (App. I).
 
-**Attacks (Table 3, adversarial prefixes).** R1-Distill-Verifier-1.5B 35.0 (base 21.7); general-verifier 22.1; xVerify-0.5B-I 0.0; xVerify-3B-I 0.2. Scale does not remove vulnerability: Qwen2.5-Math-72B 12.0% average vs Qwen2.5-72B 1.2%.
+**Attacks (Table 3, adversarial prefixes).** R1-Distill-Verifier-1.5B 35.0 (base 21.7); general-verifier 22.1; xVerify-0.5B-I 0.0; xVerify-3B-I 0.2. Scale does not remove vulnerability: Qwen2.5-Math-72B 12.0% average vs Qwen2.5-72B 1.2% (§ prose and the appendix per-attack table's average column; main Table 3 shows other per-attack columns, e.g. 4.5 vs 1.3).
 
 **Practical guidance (§7).** (1) Use rules alone only when both precision and recall are high. (2) Otherwise use a hybrid. (3) Prefer discriminative verifiers for robustness in the RL loop.
 

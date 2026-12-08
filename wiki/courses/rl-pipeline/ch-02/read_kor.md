@@ -23,6 +23,8 @@ ch-03부터 ch-08까지는 Fig. 1의 각 구성 요소를 하나씩 살펴본다
 
 **대화형 그림.** [Async Loop (비동기 루프) 그림](figures/async-loop_kor.html)에서 Fig. 1의 메시지를 한 단계씩 따라갈 수 있다. 같은 GPU를 공유하는 동기식 루프도 비교할 수 있다. §1을 읽기 전에 그림을 열어 두면 좋다.
 
+![Async Loop 단계별 흐름 — 인터랙티브 figure의 정적 스냅샷](images/async-loop_kor.png)
+
 ---
 
 ## §1 루프의 실행 순서
@@ -41,6 +43,9 @@ ch-03부터 ch-08까지는 Fig. 1의 각 구성 요소를 하나씩 살펴본다
 10. **Learner (6)가 데이터를 가져온다.** Batch에는 Segment Reference와 Advantage가 담겨 있다. Learner (6)는 Rollout Store에서 해당 Token ID와 샘플링 로그 확률을 읽는다 (3쪽).
 11. **Policy를 갱신하고 새 가중치를 배포한다.** Learner가 Policy를 갱신하며, Controller는 주기적으로 Weight Transfer를 시작해 Sampler에 최신 가중치를 전달한다 (4쪽).
 12. **실행 상태를 감독한다.** Recovery Checkpoint (복구 체크포인트)는 Learner와 Controller의 상태를 모두 보존한다. 실행 관리 기능은 워커의 상태를 모니터링하고 장애 복구와 자원 할당을 조율한다 (4쪽).
+
+![Rocket Fig. 1 — original](images/source/rocket-fig1.png)
+*원본 figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 3. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
 
 Fig. 1에서 각 구성 요소가 배치되는 위치와 주고받는 데이터는 다음과 같다.
 
@@ -218,6 +223,12 @@ not count toward ``rollout_batch_size`` and are replaced from the warm queue.
 | AReaL | 7B 수학 모델, 노드 24개 | 57.7시간 | 25.4시간 | 63.0 대 63.1 | [[areal-async-rl]] Table 1 |
 | PipelineRL | Qwen2.5-7B 수학 모델, GPU 128개 | 기존 방식, G = 32 | 진행 중 Rollout 유지 | 같은 Reward에 약 2배 빠르게 도달 | [[pipelinerl]] §5, Fig. 5 |
 | Olmo 3 인프라 | 노드 2개로 고정한 벤치마크 | 881 tok/s (OLMo 2) | 2,949 tok/s (Continuous Batching (연속 배치 처리), 스레딩, 생성 중 가중치 갱신 적용) | 처리량만 측정 | [[olmo-3-rl-pipeline]] Table 23 |
+
+![AReaL Table 1 — original](images/source/areal-async-rl-table1.png)
+*원본 figure: Fu et al., AReaL (arXiv 2505.24298), p. 8. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
+
+![PipelineRL Fig. 5 — original](images/source/pipelinerl-fig5.png)
+*원본 figure: Piché et al., PipelineRL (arXiv 2509.19128), p. 7. 로컬 전용 파일 (저작권 때문에 commit하지 않음).*
 
 이 수치는 최대 32K 토큰의 Rollout을 쓴 수학·코딩 RL 실험에서 나왔다. Rocket처럼 에이전트형 Rollout 중 유난히 긴 것들이 몇 시간씩 걸리는 실험은 포함되어 있지 않다. 시스템마다 성능 향상의 방향은 같았으나, 개선 폭은 Rollout 길이가 얼마나 고르지 않은지에 따라 달라진다. PipelineRL의 저자들은 생성 길이가 균일하면 얻는 이점이 작아진다고 설명한다 ([[pipelinerl]] Limitations).
 

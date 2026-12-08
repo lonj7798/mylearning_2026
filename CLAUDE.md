@@ -72,6 +72,20 @@ Do **not** use HTML to replace prose exposition. Markdown + wikilinks remains th
 
 ---
 
+## Chapter authoring — inline images (learner directive, 2026-12-08)
+
+A reader of `read.md` must be able to **see** every figure the prose depends on without opening an HTML file or a source PDF. Text references like "Fig. 4 (p. 6)" alone are not enough. Put images under `wiki/courses/<slug>/ch-XX/images/` and load them directly with markdown image syntax. Apply the same to `read_kor.md` (and any other `*_kor.md` companion) at the corresponding location, with Korean captions (CS terms in English).
+
+Three kinds of images:
+
+1. **HTML-companion snapshot (committed).** For every `figures/<name>.html`, save a static PNG `images/<name>.png` (headless Chrome screenshot of the initial state; `_kor` HTML → `images/<name>_kor.png`). Embed it directly below the `> Interactive: [figures/<name>.html](...)` link. Re-take the snapshot whenever the HTML changes.
+2. **Original source figure/table crop (local-only, NOT committed).** For each source figure or table the prose reads values from or walks through, crop the original from the PDF (PyMuPDF; verify the crop visually) into `images/source/<source-slug>-fig<N>.png`. `images/source/` is gitignored because the repo is public and these images are third-party copyrighted. Embed after the paragraph that first discusses it, with the caption `*Original figure: <source>, p. X. Local-only file (not committed; copyright).*`
+3. **Redrawn chart (committed).** Where the chapter or a library card gives concrete numbers that a chart makes easier to read, plot them (matplotlib → `images/redraw-<name>.svg`). Plot only sourced numbers; never invent points or curve shapes. Title: "Redrawn from <source> Fig./Table N (values from the text)".
+
+Never commit third-party figure images outside `images/source/`. Only insert image + caption lines when adding images to an existing chapter; do not rewrite surrounding prose.
+
+---
+
 ## Chapter authoring — reading Q&A
 
 When the learner asks clarifying questions while reading a chapter, capture them in a companion file at `wiki/courses/<slug>/ch-XX/qa.md`. The file is a study artifact — a record of what was non-obvious to the learner and the kernel of each answer.

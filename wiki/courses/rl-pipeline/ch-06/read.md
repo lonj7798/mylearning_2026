@@ -21,6 +21,8 @@ Low-precision rollout is the most common reason a "synchronous, on-policy" RL ru
 
 **Interactive figure.** [figures/precision-map.html](figures/precision-map.html) redraws Fig. 5 as a clickable map of sampler and learner tensors, coloured by storage and compute precision, with a layer-type selector (local, quantized global, final-three global). It includes two calculators: weight memory as a function of the expert fraction, and global-KV token capacity as a function of the number of global layers. Use it with §2–§5.
 
+![Sampler and learner precision map — static snapshot of the interactive figure](images/precision-map.png)
+
 ---
 
 ## §1 Why the sampler moves to lower precision
@@ -119,6 +121,9 @@ DeepSeek-V4 states the strongest version of the rule: "we directly use native FP
 ### 3.1 The storage/compute split for KV
 
 "We apply the same separation of storage and compute precision to the sampler's global-attention KV cache. Within the attention kernel, quantized KV entries are dequantized to BF16 for computation. The learner applies corresponding KV fake quantization to reproduce the sampler's quantization effects" (p. 8). In Fig. 5 the sampler path is "Quantize + append" into the KV cache and "Dequantize" into attention. The learner path is "Quantize → dequantize" on K/V before attention.
+
+![Rocket Fig. 5 — original](images/source/rocket-fig5.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI", p. 8. Local-only file (not committed; copyright).*
 
 The benefit: "The smaller KV cache footprint supports longer sequences and higher rollout concurrency, while reducing the need to offload KV entries or retract requests under memory pressure" (p. 9). MAI-Thinking-1 had described KV memory as "the main bottleneck" for single-turn generations of up to 128k tokens ([[mai-thinking-1]] Sec. 3.6.4).
 

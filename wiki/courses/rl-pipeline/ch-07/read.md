@@ -31,6 +31,9 @@ where `p` is the learner, `q` the sampler, `v_s` the weight version that sampled
 
 Rocket's Fig. 3 shows why removing the second term matters for interpretation: the mean |log-prob difference| per rollout rises with staleness with a linear fit R² = 0.76, and at staleness 0 the label reads "Same weights: exact match" ([[mai-rl-infrastructure]] Fig. 3, p. 5). The exact match at staleness 0 is the result of the work in this chapter. Without it, the intercept of that plot would be a nonzero engine-mismatch floor, and the measured staleness effect would be mixed with numerical noise.
 
+![Rocket Fig. 3 — original](images/source/rocket-fig3.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI", p. 5. Local-only file (not committed; copyright).*
+
 For a weeks-long climb from a base model, the post argues that mismatches "have little time to compound" in a short distilled-start run, while climbing from base removes that escape (p. 1). That is an argument, not a measurement of compounding; the measured evidence is the later-checkpoint gap (p. 9) and the Fig. 6 comparison (§6 below).
 
 ---
@@ -108,6 +111,8 @@ The default plan has `RowwiseParallel()` for both entries. NeMo RL changes `down
 
 **Worked example.** The interactive figure [reduction-order.html](figures/reduction-order.html) computes a toy `o_proj` dot product in emulated BF16: (a) on one device with a fixed order, as the learner does; (b) row-parallel over 2 or 4 ranks with partial sums rounded to BF16 and all-reduced in ring or tree order; (c) Rocket's all-gather plus replicated weights. It counts how often (b) differs bitwise from (a) over random inputs and shows that (c) matches (a) in every trial. The inputs are synthetic; the figure demonstrates the mechanism, not Rocket's measured rate.
 
+![Reduction order of a toy o_proj sum — static snapshot of the interactive figure](images/reduction-order.png)
+
 ---
 
 ## §4 Rocket fix 2: local FP32 combination of MoE expert outputs
@@ -180,6 +185,9 @@ Point 3 is the Thinking Machines rule: use a fixed split *size*, not a fixed *nu
 ## §6 Evidence that parity improves RL
 
 **Rocket Fig. 6** ([[mai-rl-infrastructure]] p. 9). Model L42 from the MAI Base 2 scaling ladder: 42 layers, 7B active and 180B total parameters. Two RL runs start from the same checkpoint and were launched roughly one month apart. The baseline run "predates the numerical consistency improvements"; the bitwise-matched run "incorporates them". The y-axis is mean pass@1 on an in-house math reasoning benchmark (axis ≈ 20–60%), the x-axis checkpoint iteration 20–2,000 on a log scale. The matched run "achieves higher evaluation scores at comparable training steps". Curve values were not read from the figure.
+
+![Rocket Fig. 6 — original](images/source/rocket-fig6.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI", p. 9. Local-only file (not committed; copyright).*
 
 How strong is this evidence? It is one pair of runs. Because the runs were launched a month apart and the baseline predates the improvements, any other change made to the code or configuration in that month is not excluded by the text. The post presents it as a comparison, not as a controlled ablation; I read it as consistent with parity helping, with confounds not ruled out.
 
@@ -279,6 +287,9 @@ AReaL's decoupled PPO also masks rather than truncates: samples whose ratio exce
 ### §7.3 FP16 in both engines
 
 [[fp16-train-infer-mismatch]] argues the mismatch is mainly a rounding-precision problem. Offline, FP16 sequence-level log-ratio mismatch was about 24× smaller than BF16 (Fig. 2; panel annotations KL = 7.64 for BF16 vs 0.32 for FP16, argument order not legible). With FP16 for sampler and learner, the algorithms in §7.2 became "almost indistinguishable" and the problem "nearly on-policy" (Sec. 4.3). The precision ablation shows that raising only inference precision prolongs stability, FP32 inference with BF16 training is fully stable but nearly three times slower, and FP16 for both gives the lowest mismatch and no speed loss (Sec. 4.4). Results extended to Qwen3-30B-A3B-Base (MoE), LoRA, Qwen3-14B-Base and OctoThinker-3B (Sec. 5).
+
+![FP16 paper Fig. 2 — original](images/source/fp16-train-infer-mismatch-fig2.png)
+*Original figure: "Defeating the Training-Inference Mismatch via FP16" (arXiv:2510.26788), p. 7. Local-only file (not committed; copyright).*
 
 Higher precision alone did not raise inference scores: DeepSeek-R1-Distill-Qwen-1.5B scored 50.38 / 50.60 / 51.54 on AMC23 (8K) in BF16 / FP16 / FP32 and 22.60 / 20.10 / 22.30 on AIME24 (8K) (Table 2). The benefit is consistency between engines, not accuracy of either engine.
 

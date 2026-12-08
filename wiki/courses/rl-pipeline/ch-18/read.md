@@ -25,6 +25,8 @@ For the applied target of this course, a sales voice agent whose rewards mix ver
 
 [figures/algorithm-by-domain.html](figures/algorithm-by-domain.html) is a filterable version of the full table. Filter by domain or by whether a reason is stated. Use it while reading §2.
 
+![Algorithm-by-domain crosswalk — static snapshot of the interactive figure](images/algorithm-by-domain.png)
+
 ---
 
 ## §1 How to read the crosswalk
@@ -66,6 +68,15 @@ Each row of [[algorithm-crosswalk]] Table 1 has five fields: the algorithm used,
 | VAPO | PPO with value pretraining and length-adaptive GAE | AIME24 60.4 vs DAPO 50 on the same base; removing value pretraining → 11 | — (one task family, no seeds) | [[vapo]] Table 1 |
 | rStar2-Agent (tool-integrated math) | GRPO-RoC | positives with tool errors are still reinforced under answer-only reward; RoC filters positives | step-level rewards and tool-error penalties: "prone to reward hacking", no experiment | [[rstar2-agent]] §2.2.3 |
 
+![DAPO Table 1 — original](images/source/dapo-table1.png)
+*Original figure: DAPO (arXiv 2503.14476), p. 9. Local-only file (not committed; copyright).*
+
+![MiniMax-M1 Fig. 2 — original](images/source/minimax-m1-fig2.png)
+*Original figure: MiniMax-M1 (arXiv 2506.13585), p. 6. Local-only file (not committed; copyright).*
+
+![Qwen3 Table 21 — original](images/source/qwen-3-table21.png)
+*Original figure: Qwen3 technical report (arXiv 2505.09388), p. 21. Local-only file (not committed; copyright).*
+
 **Reading.** This is the domain with the most measured evidence, and the evidence supports the modifications, not "GRPO vs PPO". The only direct critic-vs-group comparison on long CoT is VAPO, where the critic wins (60.4 vs 50) once value pretraining is added. Without the VAPO fixes, vanilla PPO scored 5. [[grpo]] itself gives no accuracy evidence for GRPO over PPO; its stated reason is the cost of a policy-sized value model ([[grpo]] Guideline).
 
 ### §2.3 Search and multi-turn agents
@@ -81,6 +92,12 @@ Each row of [[algorithm-crosswalk]] Table 1 has five fields: the algorithm used,
 | GLM-4.5 agentic RL | group-wise policy optimization (reward − group mean); loss on model-generated tokens | not stated | not stated | [[glm-4-5]] §3.3.2 |
 
 **Critic vs group for agents.** On ALFWorld, PPO scores 54.4 at 1.5B against GRPO 72.8 and RLOO 69.7, and 80.4 at 7B against GRPO 77.6 and RLOO 75.5 (3 seeds, [[gigpo-verl-agent]] Table 1). The ranking reverses with scale in one benchmark. In search, Search-R1 prefers PPO for stability and ZeroSearch ranks REINFORCE first. No source supports a general claim that one family wins for agents.
+
+![GiGPO Table 1 — original](images/source/gigpo-verl-agent-table1.png)
+*Original figure: GiGPO / verl-agent (arXiv 2505.10978), p. 8. Local-only file (not committed; copyright).*
+
+![ALFWorld success for PPO, GRPO and RLOO at 1.5B and 7B, redrawn](images/redraw-alfworld-ppo-grpo-rloo.svg)
+*Redrawn chart: GiGPO Table 1 ALFWorld 'All' values as quoted above; not the original table.*
 
 **Throughput is the agent-specific reason.** DUPO's stated reason is wall-clock time: resampling a zero-variance group means another multi-turn rollout. Rocket names a related systems cost of group methods: "GRPO waits for the whole group", so one slow rollout delays its group's training ([[mai-rl-infrastructure]] p. 1; Fig. 4, where the fastest member waited 7.6 h). A value-based method does not need sibling rollouts to compute an advantage, but it pays for a critic of policy size. No source compares the two on staleness.
 
@@ -139,6 +156,9 @@ Each row of [[algorithm-crosswalk]] Table 1 has five fields: the algorithm used,
 | DPO on verifiable IF | IFEval 79.67 vs 89.65 for GRPO | online RL | [[ifbench]] Table 5 |
 | RL for small models when a teacher exists | pass@64 unchanged; 10× the GPU hours | on-policy distillation | [[qwen-3-recipe]] Table 21 |
 
+![Dr. GRPO Fig. 5 — original](images/source/dr-grpo-fig5.png)
+*Original figure: Understanding R1-Zero-Like Training / Dr. GRPO (arXiv 2503.20783), p. 7. Local-only file (not committed; copyright).*
+
 ### §3.1 Clipped-token gradient loss in code
 
 open-instruct implements DAPO-style clipping and CISPO side by side, which makes the mechanism in the CISPO row visible:
@@ -194,6 +214,9 @@ Other stated parts are the language and length reward terms, the two pass-rate f
 **Not stated.** Why GRPO rather than PPO, RLOO or CISPO, and why std division is kept when Dr. GRPO, DeepSeek-V3.2 and Olmo 3 remove it. Record these as "not stated".
 
 **How it compares.** MAI's adaptive upper clip and MiniMax's CISPO target the same failure: low-probability tokens that a tight upper clip stops updating. MAI raises the upper bound when entropy falls below target. CISPO keeps the gradient of every token and bounds its weight. ScaleRL's loss comparison (CISPO and GSPO raise the asymptote above DAPO, Fig. 5a) did not include MAI's controller, so no source ranks the two.
+
+![ScaleRL Fig. 5 — original](images/source/scalerl-fig5.png)
+*Original figure: ScaleRL (arXiv 2510.13786), p. 7; panel (a) compares loss functions. Local-only file (not committed; copyright).*
 
 **The systems side.** The Rocket post names group completion as the source of agentic staleness: GRPO "waits for the whole group" ([[mai-rl-infrastructure]] p. 1). Its levers (priority, drop-failed, inference-bound sizing, fast weight transfer) are infrastructure answers to an algorithmic requirement. An algorithm that computes advantages without siblings would remove the wait but would need a critic or another baseline. Neither MAI source discusses that alternative.
 

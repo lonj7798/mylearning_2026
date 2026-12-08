@@ -44,6 +44,8 @@ Almost every causal row comes from a single study on one model family ([[diversi
 
 **The figure.** [figures/diversity-axes.html](figures/diversity-axes.html) lists all thirteen axes and can be filtered by evidence label. Each row shows the measurement, the measured failure, and the control. A second panel shows the REST numbers used in §6. Open it next to §2–§9.
 
+![Diversity axes — static snapshot of the interactive figure](images/diversity-axes.png)
+
 **Where the axes are controlled in an RL system.** Rocket's controller selects each problem "from the curriculum" (Fig. 1, step 1), and its runtime settings include "mixture weights", typed and validated, and applied at step or sampling boundaries ([[mai-rl-infrastructure]] p. 2–4, p. 12–13). In open-instruct the mixture is fixed when the dataset is built: `--dataset_mixer_list` takes alternating dataset names and amounts, where a float is a proportion of the dataset and an integer is an absolute sample count.
 
 ```python
@@ -97,6 +99,9 @@ The causal rows are in [[diversity-axes]]: keeping only pass ≤ 4/8 hurt as muc
 
 **Causal evidence (SFT, not RL).** ToolACE varied data types at a fixed 25,000 samples. The full data gave 58.19 BFCL overall. Removing parallel-call data gave 50.60. Removing non-tool ("multi-type") data gave 42.71 overall and 6.99 on irrelevance detection. Removing dependent or nested data cost under 1.3 points ([[toolace]] App. E.2, Table 7). No RL ablation of this axis was found.
 
+![BFCL overall under data-type ablations — redrawn from ToolACE Table 7](images/redraw-toolace-ablation.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
+
 **Observational evidence.** Real user queries contain more multiple-function and fewer parallel cases than the curated single-turn set ([[bfcl]] §5.2). Claude-3.5-Sonnet-20241022 in FC mode scores 3.5 on AST parallel, and o1-2024-12-17 in FC mode scores 0.0 ([[bfcl]] Table 1). The authors attribute part of this to the calling mode: Claude cannot emit parallel calls in FC mode but can in prompting mode (§5.1).
 
 **Practice.** MAI's general tool-use climb adds cross-environment graders "for parallel calls, no duplicates, valid arguments" ([[mai-thinking-1]] p. 43–44).
@@ -141,6 +146,9 @@ With the default, a turn that emits three calls executes only the first. The oth
 | web development | 58 min | 104 |
 | software engineering | 93 min | 249 |
 
+![Rocket (RL infrastructure at Microsoft AI) Fig. 2 — original](images/source/mai-rl-infrastructure-fig2.png)
+*Original figure: Rocket (RL infrastructure at Microsoft AI), p. 4. Local-only file (not committed; copyright).*
+
 The horizon axis is therefore also an infrastructure axis. Median turns range from 1 to 249 inside one job. When a group's slowest rollout takes hours, its fastest members wait for it, which is the staleness problem of ch-03 and ch-04 (Fig. 4 of the same post: the fastest rollout of one group waited 7.6 h).
 
 **Control.** Staged turn caps ([[agentgym-rl]]). Tasks composed from atomic subtasks so the action count is set by construction: τ²-bench composes at most one subtask per group out of 15 groups, giving 2,285 tasks ([[tau2-bench]] §3.2, Table 3). Tool-graph walks with a maximum step count ([[agentscaler]] §2.2).
@@ -174,6 +182,15 @@ The table above shows that the axis is narrowed in specific public pipelines. It
 - Simple tasks are not affected. On GSM8K, R1-7B goes 89.49 → 89.06.
 - The RL-versus-base pair: at stress 9 on MATH500, AReaL-boba-RL-7B scores 38.07 and Light-R1-7B-DS 39.11, against 49.42 for their base R1-7B (§4).
 - Error types for DeepSeek-R1 on AIME24: question omission plus reasoning error account for 42.00% of the degradation (Fig. 5d). Earlier questions are answered more accurately than later ones (Fig. 7).
+
+![REST Table 1 — original](images/source/rest-multi-problem-stress-table1.png)
+*Original figure: REST, p. 6. Local-only file (not committed; copyright).*
+
+![REST Fig. 5 — original](images/source/rest-multi-problem-stress-fig5.png)
+*Original figure: REST, p. 9. Local-only file (not committed; copyright).*
+
+![REST Fig. 7 — original](images/source/rest-multi-problem-stress-fig7.png)
+*Original figure: REST, p. 10. Local-only file (not committed; copyright).*
 
 **τ-bench** finds that 19% of 36 analysed gpt-4o retail failures are partial resolution of compound requests ([[tau2-bench]] §5.2).
 
@@ -221,6 +238,9 @@ The design must separate three causes: absence of multi-question prompts, respon
 - RL on executable environments: the four-subdomain average rose from 18.4% with 0 training environments to 38.5% with 1,978, with larger jumps at 10 → 100 and 100 → 500 and smaller gains after 500 ([[agent-world]] §4.3.3, Fig. 8).
 - DeepSeek-V3.2 ran RL from V3.2-SFT on synthetic general-agent tasks only and reports improvement on Tau2Bench, MCP-Mark and MCP-Universe. V3.2-Exp, trained with RL only in search and code environments, did not improve on those benchmarks ([[deepseek-v3-2]] §4.3, Fig. 5; values only in the figure). The synthetic set has 1,827 environments and 4,417 tasks, kept only at non-zero pass@100 ([[deepseek-v3.1]] §3.2.3).
 
+![Agent-World Fig. 8 — original](images/source/agent-world-fig8.png)
+*Original figure: Agent-World, p. 16. Local-only file (not committed; copyright).*
+
 **Practice: scale reported by labs.**
 
 | Lab / source | Tools / environments |
@@ -239,6 +259,12 @@ The design must separate three causes: absence of multi-question prompts, respon
 ### §8.1 User simulators
 
 **Causal evidence.** On τ²-Retail with Qwen3-4B-Instruct, RL against one frozen GPT-5-mini simulator peaks at 46.1% held-out success (base 40.4%) and returns toward the base by the end of training. Persona-guided simulation reached 49.2%, an ensemble of 3 simulators 57.1%, Verbalized Sampling 55.5%, Co-Training 60.5%, and Population Co-Training 62.2% ([[simulator-collapse]] Table 1, §4.2). Under single-simulator RL, zero-variance batches rose from 60% to over 85% and entropy fell from 1.9 to 0.4 nats (App. F.3). The comparison is at matched steps (250), not matched compute, and Co-Training doubles per-step compute (App. C.4, Table 8).
+
+![One Frozen Simulator Is Not Enough (simulator-collapse) Table 1 — original](images/source/simulator-collapse-table1.png)
+*Original figure: One Frozen Simulator Is Not Enough (simulator-collapse), p. 9. Local-only file (not committed; copyright).*
+
+![Held-out tau2-Retail success by simulator setup — redrawn from simulator-collapse Table 1](images/redraw-simulator-collapse-retail.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
 
 **Simulator error rates.** τ²-bench audited its gpt-4.1 user simulator and found critical plus benign errors in 47% of airline, 40% of retail and 16% of telecom conversations ([[tau2-bench]] Table 2: 13/34, 12/28, 6/10). The authors attribute the lower telecom rate to user tools and observable state constraining the simulator.
 
@@ -272,6 +298,9 @@ The design must separate three causes: absence of multi-question prompts, respon
 Axes interact. Adding SWE tasks extends the horizon axis and changes the token share. Adding IF prompts adds the constraint axis and short outputs. A mixture weight set by prompt count is therefore not a weight by gradient contribution.
 
 **The sample-versus-token gap.** MAI's consolidation SFT mixture is 56% STEM + coding, 11% agentic and 33% helpfulness + safety by sample, and 89%, 9% and 2% by token ([[mai-thinking-1]] Sec. 3.5, Table 10). With a token-level loss over the global batch (MAI's RL objective normalizes over all tokens in the batch, Sec. 3.1.1), a domain's share of the gradient follows its token share, not its prompt share. The 33% helpfulness + safety share by sample contributes 2% of tokens.
+
+![Mixture share by sample vs by token — redrawn from MAI-Thinking-1 Table 10](images/redraw-mai-sample-vs-token.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
 
 **What labs report about weights.**
 

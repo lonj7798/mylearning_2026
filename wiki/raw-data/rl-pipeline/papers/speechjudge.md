@@ -16,7 +16,7 @@
 SpeechJudge-Data has 99K (text, audio1, audio2) samples from six zero-shot TTS models (ARS, CosyVoice2, CosyVoice2-INTP, Ints-INTP, F5-TTS, MaskGCT), regular (Emilia) and expressive (emotional, accented, whisper, game-character) references, and zh/en/code-switched text (§3.1, Fig. 2). Annotators mark intelligibility (binary) per clip and naturalness on a five-point comparative MOS per pair (§3.2). 69 annotators over two months gave 2.49 annotations per pair on average; cost estimated at over 500K RMB (§3.2). SpeechJudge-Eval has 1,000 pairs with full agreement and no ties (§4.1). SpeechJudge-GRM is Qwen2.5-Omni-7B fine-tuned with LoRA: SFT on Gemini-2.5-Flash CoT where Gemini agreed with humans, then GRPO with reward +1/−1 for matching the human label on the cases Gemini got wrong (§5.1).
 
 ## Key Contributions
-- Agreement analysis: 51.5% full agreement + 17.2% weak agreement overall; expressive speech has lower agreement than regular (44.3% vs 54.5% full agreement) (§3.2, Fig. 3).
+- Agreement analysis: 51.5% full agreement + 17.2% weak agreement overall; expressive speech has lower agreement than regular (44.3% vs 54.5% full agreement) (§3.2, Fig. 3). Note: the Fig. 3 table prints 51.4% for "All" full agreement while the §3.2 prose says 51.5%; this card follows the prose.
 - Benchmark of proxy metrics against human naturalness preference (Table 2).
 - GRM with CoT and voting outperforms BTRM (Table 3).
 - Use as reward: best-of-100 selection and TTS post-training with offline and online DPO (§5.3–5.4).

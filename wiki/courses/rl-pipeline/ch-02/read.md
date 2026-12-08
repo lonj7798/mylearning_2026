@@ -23,6 +23,8 @@ The open frameworks use different names for the same jobs: rollout manager, data
 
 **Interactive figure.** [figures/async-loop.html](figures/async-loop.html) steps through the Fig. 1 flow one message at a time, then shows the colocated synchronous loop for contrast. Open it before §1.
 
+![Async loop walkthrough — static snapshot of the interactive figure](images/async-loop.png)
+
 ---
 
 ## §1 The loop, step by step
@@ -41,6 +43,9 @@ The post numbers the components (1)–(6) in Fig. 1 and walks through them in pr
 10. **Learner fetch (6).** "The batches carry segment references and advantages; the learner (6) retrieves the corresponding token IDs and sampling log probabilities from the rollout store" (p. 3).
 11. **Update and refresh.** "The learner updates the policy, and the controller periodically initiates a weight transfer to refresh the sampler" (p. 4).
 12. **Supervision.** "Recovery checkpoints preserve both learner and controller state. Runtime management monitors worker health and coordinates recovery and resource allocation" (p. 4).
+
+![Rocket Fig. 1 — original](images/source/rocket-fig1.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 3. Local-only file (not committed; copyright).*
 
 Placement of each component, from Fig. 1:
 
@@ -218,6 +223,12 @@ This is the closest open analogue to Rocket's loop. The pool corresponds to Rock
 | AReaL | 7B math, 24 nodes | 57.7 h | 25.4 h | 63.0 vs 63.1 | [[areal-async-rl]] Table 1 |
 | PipelineRL | Qwen2.5-7B math, 128 GPUs | G = 32 conventional | in-flight | same reward about 2× faster | [[pipelinerl]] §5, Fig. 5 |
 | Olmo 3 infra | fixed 2-node benchmark | 881 tok/s (OLMo 2) | 2,949 tok/s with continuous batching, threading, in-flight updates | throughput only | [[olmo-3-rl-pipeline]] Table 23 |
+
+![AReaL Table 1 — original](images/source/areal-async-rl-table1.png)
+*Original figure: Fu et al., AReaL (arXiv 2505.24298), p. 8. Local-only file (not committed; copyright).*
+
+![PipelineRL Fig. 5 — original](images/source/pipelinerl-fig5.png)
+*Original figure: Piché et al., PipelineRL (arXiv 2509.19128), p. 7. Local-only file (not committed; copyright).*
 
 These numbers come from math and code RL with rollouts of up to 32K tokens. None of them has Rocket's hour-long agentic tail. The direction is consistent across systems. The size of the gain depends on the length spread, and PipelineRL's authors state that gains "shrink when generation lengths are uniform" ([[pipelinerl]] Limitations).
 

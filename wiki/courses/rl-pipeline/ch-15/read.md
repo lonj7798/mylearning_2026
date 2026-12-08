@@ -19,6 +19,9 @@
 
 Search is the agentic domain with the widest spread between the cheapest and the most expensive version of the same pipeline. Search-R1 trains against a local Wikipedia index with at most 4 actions on one 8×H100 node ([[search-r1]] App. B.2). Rocket's production web-research rollouts have a median of 89 turns and 51 minutes ([[mai-rl-infrastructure]] Fig. 2). Tongyi DeepResearch evaluates with up to 128 tool calls in a 128K context ([[websailor-tongyi-deepresearch]] Tongyi §4.1). The algorithm is a GRPO or PPO variant in every case (ch-18). The rest of the pipeline differs: question source, tool server, mask, grader, context handling, and rollout scheduler.
 
+![Rocket Fig. 2 — original](images/source/mai-rl-infrastructure-fig2.png)
+*Original figure: Rocket post (MAI, RL Infrastructure at Microsoft AI), p. 4. Local-only file (not committed; copyright).*
+
 The chapter has a second purpose. It is the first place in the course where three open frameworks implement the same pipeline, so it compares slime, verl and AReaL code at a fixed commit for the one step that must be right in all of them: which tokens receive gradient.
 
 MAI's Thinking 1 report describes no web-search RL climb; its agentic climb covers SWE and general tool use only ([[mai-thinking-1]] Summary). The Rocket post includes web research in its production mix (Fig. 2) and lists search among the environments rollout workers call (Fig. 1, step 5) ([[mai-rl-infrastructure]]). This chapter's Rocket comparisons therefore use the infrastructure post, not a published search recipe.
@@ -39,6 +42,8 @@ MAI's Thinking 1 report describes no web-search RL climb; its agentic climb cove
 | Scheduler | synchronous, fully async with staleness bound, step-level async on-policy | §8 |
 
 [figures/search-pipeline.html](figures/search-pipeline.html) steps through one multi-turn rollout and shows, for each segment, whether it gets gradient under each framework's mask. Open it with §5.
+
+![Search rollout token mask — static snapshot of the interactive figure](images/search-pipeline.png)
 
 ---
 
@@ -289,7 +294,13 @@ else:
 
 **Test-time context management (DeepSeek-V3.2).** When context use exceeds 80% of the window, a policy is applied. "Summary" extends the average to 364 steps and reaches up to 60.2 on BrowseComp; "Discard-all" reaches 67.6, comparable to parallel scaling with fewer steps. About 20%+ of BrowseComp cases exceed 128K ([[deepseek-v3-2]] §4.1, §4.4, Fig. 6). This is an inference-time result. It shows that the context policy used at test time changes the score by several points, so the policy used in RL rollouts should match the one used at deployment.
 
+![DeepSeek-V3.2 Fig. 6 — original](images/source/deepseek-v3-2-fig6.png)
+*Original figure: DeepSeek-V3.2 technical report (arXiv 2512.02556), p. 17. Local-only file (not committed; copyright).*
+
 **Training length and RL context.** With curation by a 64k model, Tongyi's 64k RL reaches the highest reward and lengthens responses, 48k stays flat, and 32k shortens responses (Fig. 9, [[websailor-tongyi-deepresearch]] Tongyi §4.4).
+
+![Tongyi DeepResearch Fig. 9 — original](images/source/tongyi-deepresearch-fig9.png)
+*Original figure: Tongyi DeepResearch technical report (arXiv 2510.24701), p. 14. Local-only file (not committed; copyright).*
 
 ---
 
@@ -298,6 +309,9 @@ else:
 ### §8.1 The problem
 
 ASearcher states the scheduling problem directly: the longest trajectories use dozens more tool calls and up to two orders of magnitude more tokens than short ones, and a batch-generation system waits for the slowest trajectory ([[asearcher]] §3.3.1, Fig. 6–7). WebSailor's RL on synchronous verl was "limited to 50 steps" ([[websailor-tongyi-deepresearch]] §5.4). Rocket's Fig. 4 shows the same effect inside one GRPO group: weights from learner steps 104–124, the slowest rollout ran 784 turns, the fastest waited 7.6 h, the median waited 5.6 h, and all three trained together at step 127 ([[mai-rl-infrastructure]] p. 6).
+
+![Rocket Fig. 4 — original](images/source/mai-rl-infrastructure-fig4.png)
+*Original figure: Rocket post (MAI, RL Infrastructure at Microsoft AI), p. 6. Local-only file (not committed; copyright).*
 
 ### §8.2 Three scheduling designs
 
@@ -342,11 +356,20 @@ ch-18 covers algorithm selection. The search-specific results:
 - Tongyi uses token-level loss, clip-higher and a leave-one-out baseline, and excludes some negatives (for example length-truncated with no answer), because unfiltered negatives "significantly degrade training stability and can lead to policy collapse". The report adds that "the success of agentic RL depends more on the quality of the data and the stability of the training environment than on the specific algorithm being used" (Tongyi §3.4.3).
 - [[gemini-2.5-deep-research]] names no RL algorithm and gives no RL details for Deep Research.
 
+![Search-R1 Fig. 2 — original](images/source/search-r1-fig2.png)
+*Original figure: Search-R1 (arXiv 2503.09516), p. 9; panel (a) is PPO vs GRPO. Local-only file (not committed; copyright).*
+
+![Search-R1 PPO vs GRPO average EM, redrawn](images/redraw-search-r1-ppo-vs-grpo.svg)
+*Redrawn chart: Search-R1 Table 3 values as quoted in §9 above; not the original figure.*
+
 ---
 
 ## §10 Stage position
 
 Search RL appears as (a) a single RL stage from a base or instruct model (Search-R1, DeepResearcher, ASearcher); (b) RL after an RFT or SFT cold start (WebSailor, Tongyi); (c) part of an agentic RL expert after reasoning RL (GLM-4.5); or (d) a specialist RL run followed by distillation and joint mixed RL (DeepSeek-V3.2) ([[recipe-crosswalk]] Search synthesis, step 8). WebSailor's Fig. 6 compares (a) and (b) on Qwen2.5-32B-Instruct: direct RL rises faster in Pass@1 but converges lower than RFT-then-RL, with fewer tool calls ([[websailor-tongyi-deepresearch]] §5.3). ch-17 covers how search fits into multi-domain recipes.
+
+![WebSailor Fig. 6 — original](images/source/websailor-fig6.png)
+*Original figure: WebSailor (arXiv 2507.02592), p. 12. Local-only file (not committed; copyright).*
 
 ---
 

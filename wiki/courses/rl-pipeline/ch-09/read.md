@@ -46,13 +46,22 @@ The consequences for item types:
 | Answer contained in the question | trivially solvable | dropped by MAI's answer-leakage stage ([[mai-thinking-1]] Sec. 3.2.1) |
 | Open forum discussion with no checkable answer | unverifiable | dropped by MAI's verifiability classifier |
 
+![Big-Math Table 2 — original](images/source/big-math-table2.png)
+*Original figure: "Big-Math: A Large-Scale, High-Quality Math Dataset for Reinforcement Learning in Language Models" (arXiv:2502.17387), p. 6. Local-only file (not committed; copyright).*
+
 MAI-Thinking-1 gives the reason for rewriting multiple-choice items directly: they "can often be solved by guessing, providing an unreliable reward signal" (Sec. 3.2.1). Fig. 16 of the report shows STEM Mix by *original* problem format: open-ended 56.1%, proof 33.3%, MCQ 10.6%. Its caption states that multiple-choice and proof problems "are converted to open-ended form during ingestion (and dropped where conversion is infeasible)", and that MAI retains "a small fraction of multiple-choice problems so the model remains familiar with the format" ([[mai-thinking-1]] Fig. 16 caption, read from the PDF). Removal is therefore a default, not an absolute rule; the retained fraction is not stated.
+
+![MAI-Thinking-1 Fig. 16 — original](images/source/mai-thinking-1-fig16.png)
+*Original figure: Microsoft AI, "MAI-Thinking-1: Building a Hill-Climbing Machine", p. 37. Local-only file (not committed; copyright).*
 
 ---
 
 ## §2 Sourcing prompts
 
 **Existing datasets.** NuminaMath-CoT has 859,608 rows across sources: cn_k12 276,591; synthetic_math 167,895; orca_math 153,334; olympiads 150,581; synthetic_amc 62,111; aops_forum 30,201; math 7,478; gsm8k 7,345; amc_aime 4,072 ([[numina-math]] Technical Details). Big-Math starts from NuminaMath, HARP, Omni-MATH, MATH, GSM8K and others, 643,374 problems before filtering, 463,426 after source-specific cleaning, 251,122 at the end ([[big-math]] Table 1).
+
+![Big-Math Table 1 — original](images/source/big-math-table1.png)
+*Original figure: "Big-Math: A Large-Scale, High-Quality Math Dataset for Reinforcement Learning in Language Models" (arXiv:2502.17387), p. 4. Local-only file (not committed; copyright).*
 
 **Web and forums.** DeepMath-103K collects Math StackExchange subsets of MMIQC and WebInstructSub plus NuminaMath-CoT, 2,869K questions after basic filtering, ending with about 95K hard problems plus 8K level 3–5 problems from SimpleRL ([[deepmath-103k]] Summary). General-Reasoner re-crawls the source pages of about 5M WebInstruct instructions, drops items without clearly human-written answers, extracts about 1M questions with verifiable short answers using Gemini-1.5-Pro, and ends with about 230K after difficulty filtering ([[general-reasoner-verifier]] §3.1).
 
@@ -63,6 +72,9 @@ MAI-Thinking-1 gives the reason for rewriting multiple-choice items directly: th
 4. *Scoring*: each problem solved k times by each of four model tiers (rated by AIME 2025 performance), pass rates bucketed into difficulty brackets, and blind grading to drop suspect ground truths (§4 below).
 
 "Stages that are sensitive to noise or hallucinations are run multiple times with consensus voting." The result is STEM Mix with more than 5M samples, the hardest portion more than 550k (q, a) pairs.
+
+![MAI-Thinking-1 Fig. 17 — original](images/source/mai-thinking-1-fig17.png)
+*Original figure: Microsoft AI, "MAI-Thinking-1: Building a Hill-Climbing Machine", p. 38. Local-only file (not committed; copyright).*
 
 **Targeted and vendor sources.** For competitive programming, unstructured documents rarely include comprehensive tests, so MAI used targeted sources and vendor data: 160k problems with verified reference solutions, runtime and memory limits, 17 languages ([[mai-thinking-1]] Sec. 3.2.2).
 
@@ -118,6 +130,9 @@ When a program can produce both the problem and its answer, the reference proble
 
 Failure modes: generator bugs give wrong references for a whole family at once, and generated items cover only the distribution the generator encodes. Reasoning Gym reports uneven transfer across categories: RG-Algorithmic training raised Algebra from 23.83 to 52.89, while RG-Algebra training lowered ARC from 6.49 to 4.18 (Table 2); all results are from one 3B model.
 
+![Reasoning Gym Table 5 — original](images/source/reasoning-gym-table5.png)
+*Original figure: "Reasoning Gym: Reasoning Environments for Reinforcement Learning with Verifiable Rewards" (arXiv:2505.24760), p. 9. Local-only file (not committed; copyright).*
+
 | Method | Example | Check used | Remaining risk |
 |---|---|---|---|
 | Existing labels | NuminaMath, Big-Math | answer filter, solvability filter | wrong or partial labels |
@@ -126,6 +141,8 @@ Failure modes: generator bugs give wrong references for a whole family at once, 
 | Procedural | Reasoning Gym, τ², AgentScaler | answer computed by program | generator bugs; narrow coverage |
 
 > Interactive: [figures/task-construction.html](figures/task-construction.html) — filtering funnels with sourced counts (Big-Math, Big-Math-Reformulated, DeepMath, Kimi k1.5 tests, SWE-smith, MAI SWE, General-Reasoner), and a clickable decision tree for choosing a reference-answer method with the checks each path needs.
+
+![Task-construction funnels and reference-answer decision tree — static snapshot of the interactive figure](images/task-construction.png)
 
 ---
 
@@ -140,6 +157,9 @@ Failure modes: generator bugs give wrong references for a whole family at once, 
 **Rubric validation for non-math tasks.** For instruction-following tasks with rubrics, MAI validates each rubric "for self-containment, unambiguity, and alignment with their stated constraints" and screens prompts against safety policies ([[mai-thinking-1]] Sec. 3.4.2). A rubric item that the judge cannot decide consistently is an unverifiable item.
 
 **The grader's own recall is part of verifiability.** An item is only verifiable relative to a grader. [[verifier-pitfalls]] measured rule-verifier recall on responses from many models: averaged 86%, and on Skywork-OR1 responses 0.78 / 0.86 / 0.88 for the VERL / Qwen-Math / HF Math-Verify verifiers; on WebInstruct-Verified (general science), HF recall was 47% (Table 5, §4.3). Named failure cases are equivalent forms in context (0.5π vs 90°) and unit conversions (3 hours vs 180 minutes). An item whose answer has many equivalent forms is less verifiable under a rule grader than one with a single canonical form. §5 covers what the task builder can do about that; ch-11 covers the grader side.
+
+![Verifier-pitfalls Table 5 — original](images/source/verifier-pitfalls-table5.png)
+*Original figure: "From Accuracy to Robustness: A Study of Rule- and Model-based Verifiers in Mathematical Reasoning" (arXiv:2505.22203), p. 12. Local-only file (not committed; copyright).*
 
 ---
 

@@ -30,7 +30,13 @@ Most of Rocket's GPU time and most of its staleness come from agentic rollouts. 
 | Web development | 58 min | 104 |
 | Software engineering | 93 min | 249 |
 
+![Rocket Fig. 2 — original](images/source/rocket-fig2.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI", p. 4. Local-only file (not committed; copyright).*
+
 The slowest rollout in Rocket's Fig. 4 GRPO group took 784 turns on weights that started at learner step 104, sampled from six successive weight versions, and made the fastest rollout in the group wait 7.6 hours (p. 6–7). Chapters ch-03 and ch-04 treat the staleness consequences. This chapter treats the rollout worker itself: what it runs, what it holds, how it fails, how it is graded, and what it hands to the learner.
+
+![Rocket Fig. 4 — original](images/source/rocket-fig4.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI", p. 6. Local-only file (not committed; copyright).*
 
 The learner's applied target, a sales voice agent, is a multi-turn agent with tools (catalog lookup, calendar booking) and a simulated customer as its environment. §8 uses it as the one applied example.
 
@@ -39,6 +45,9 @@ The learner's applied target, a sales voice agent, is a multi-turn agent with to
 ## §1 The agent loop inside the rollout worker
 
 **Rocket.** Fig. 1 numbers the steps ([[mai-rl-infrastructure]] p. 2–4). The controller (1) selects a problem; the problem worker (2) dispatches one request per rollout in the group; a rollout worker (3) runs the agent loop, which requests model responses from the sampler (4) and routes tool calls through the tool dispatcher to the task environment (5). The agent "can execute actions in sandbox execution environments (SEE), query search services, or invoke tools exposed by MCP servers". Tool results become context for the next model call, and the loop continues "until the agent finishes or reaches a configured limit". Per-rollout graders evaluate the trajectory and, where needed, the environment state; the rollout worker stores the payload and returns scores and references to (2); (2) runs group graders and computes GRPO advantages; the controller packs *training segments* (one example, one or more model turns) into batches of references plus advantages; the learner (6) fetches token ids and sampling log-probs from the rollout store.
+
+![Rocket Fig. 1 — original](images/source/rocket-fig1.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI", p. 3. Local-only file (not committed; copyright).*
 
 **MAI-Thinking-1's description of the same loop** ([[mai-thinking-1]] Sec. 3.3, read from the PDF) adds details the infrastructure post omits:
 - Each RL environment consists of a task specification, an SEE session for executing tools, and "a set of verifiable or judged rewards for evaluating task completion while tracking environment state".
@@ -50,6 +59,8 @@ The learner's applied target, a sales voice agent, is a multi-turn agent with to
 **Why the loop lives on a CPU worker.** The rollout worker spends most of its wall-clock time waiting: for inference capacity, for tool results, for sandboxes. Holding that state in a GPU process would hold GPU memory for idle work. Rocket runs controller, problem workers and rollout workers in CPU pools and Ray heads and CPU actors on CPU-only nodes, which it found "more stable than GPU nodes in our deployments" ([[mai-rl-infrastructure]] p. 11–12).
 
 > Interactive: [figures/agent-rollout.html](figures/agent-rollout.html) — a step-through of one rollout (sampler → tool dispatcher → SEE / search / MCP → graders → store → learner) that marks policy tokens and masked tool tokens, an illustrative toy-tokenizer panel comparing token-in/token-out with re-tokenizing the final conversation (§7), and the Fig. 2 duration and turn medians.
+
+![One agentic rollout, step by step — static snapshot of the interactive figure](images/agent-rollout.png)
 
 **verl's equivalent** is an explicit state machine per sample:
 
@@ -283,6 +294,9 @@ The per-token `versions` are what AReaL's optional `mask_stale_tokens` compares 
 ## §8 The user as part of the environment
 
 For conversational agents the environment includes a user. τ-bench gives a gpt-4-0613 user simulator a hidden task instruction and lets it end the conversation; τ²-bench's telecom domain gives the user tools too (15 write and 15 read tools for the user, 6 write and 7 read for the agent), and dual control cost 18% (gpt-4.1) and 25% (o4-mini) pass^1 relative to the agent acting alone ([[tau2-bench]] Summary, Core Insight). τ²-bench audited its simulator: in airline, 13% of 100 conversations had critical and 34% benign simulator errors; retail 12% / 28% of 50; telecom 6% / 10% of 50 (Table 2). A simulator error is a grader error from the policy's point of view: the reward reflects the simulator's mistake, not the agent's.
+
+![τ²-bench Table 2 — original](images/source/tau2-bench-table2.png)
+*Original figure: "τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment" (arXiv:2506.07982), p. 10. Local-only file (not committed; copyright).*
 
 τ-bench also shows why a single success rate hides unreliability: pass^k = E_task[C(c, k)/C(n, k)] is the probability that all k trials succeed; the best agent had pass^1 61.2 on retail but pass^8 under 25% ([[tau2-bench]] Core Insight). τ²-bench pass^1 falls toward zero beyond 7 required actions (§4.2, Fig. 5).
 

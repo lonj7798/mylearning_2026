@@ -21,6 +21,8 @@ ch-02 described a loop in which no component waits for a global barrier. This ch
 
 **Interactive figure.** [figures/staleness-timeline.html](figures/staleness-timeline.html) reproduces the Fig. 4 group on a learner-step axis. A slider picks the generation time of one token in the slowest rollout and shows its sampler lag, its waiting term, and their sum. A second panel converts the fastest and median rollouts' waits into learner steps for an assumed step time. Use it with §2 and §3.
 
+![Staleness timeline of the Fig. 4 group — static snapshot of the interactive figure](images/staleness-timeline.png)
+
 ---
 
 ## §1 Definition and units
@@ -137,6 +139,9 @@ Fig. 4 (p. 6) follows three rollouts of one GRPO group "from dispatch to the tra
 | Training | "all trained together in step 127 · 3 min" | Fig. 4 |
 | x-axis | 0–12 hours since dispatch | Fig. 4 |
 
+![Rocket Fig. 4 — original](images/source/rocket-fig4.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 6. Local-only file (not committed; copyright).*
+
 **Card note.** The library card [[mai-rl-infrastructure]] summarizes Fig. 4 as "slowest rollout queued 24 min on step-104 weights". The prose on p. 7 says each of the three rollouts waits 24 minutes before its first inference request. This chapter uses the prose.
 
 ### 3.1 The slowest rollout
@@ -174,6 +179,9 @@ The controller queue (12 s) is negligible next to the group wait (hours). This i
 
 Fig. 3 (p. 5) plots, for one point per rollout, the mean absolute difference between sampler and learner log-probabilities (y-axis 0–0.05) against staleness (x-axis 0–40). A linear fit has R² = 0.76. At staleness 0 the figure is annotated "Same weights: exact match". The caption: "Higher staleness is correlated with larger differences between learner and sampler token probabilities." The text: "When staleness is zero, there is no difference between token probabilities in the sampler and learner (more details in the Numerical parity section below)" (p. 5).
 
+![Rocket Fig. 3 — original](images/source/rocket-fig3.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 5. Local-only file (not committed; copyright).*
+
 Three readings:
 
 1. **Under parity, the gap is pure staleness.** slime's docs split the train–rollout log-prob difference into "parameter staleness" (log p_{v_t} − log p_{v_s}) and "same-version engine mismatch" (log p_{v_s} − log q_{v_s}), and note that deterministic kernels "can reduce the second term, not the first" (slime `rl-systems.md` L33–41). Rocket's bitwise parity (ch-07) makes the second term zero, so the exact match at 0 is expected, and every nonzero value in Fig. 3 is weight drift. In a stack without parity, the curve would start above zero. verl's MXFP8 doc reports `rollout_corr/kl` of 0.0006–0.0008 for a BF16 rollout at synchronous training (verl@8357f1e `docs/low_precision/mxfp8.md` L85–86).
@@ -189,6 +197,15 @@ Three readings:
 | [[scalerl]] Fig. 4b | 8B, PipelineRL | max off-policyness k = 8 best among tested values | controlled, fitted curves |
 | [[pipelinerl]] Fig. 6 | Qwen2.5-7B math | some tokens lag by more than 50K samples, yet ESS similar to G = 8 conventional; ESS for G = 16 and 32 drops | controlled |
 | [[mai-thinking-1]] Sec. 3.1.5 | Rocket v1 production | drop rollouts more than 8 inference updates (40 steps) stale; "slightly relaxes on-policy freshness in exchange for substantially higher throughput"; LR 9e−7 at higher lengths "to reduce off-policiness" | practice, no ablation reported |
+
+![AReaL Table 2 — original](images/source/areal-async-rl-table2.png)
+*Original figure: Fu et al., AReaL (arXiv 2505.24298), p. 9. Local-only file (not committed; copyright).*
+
+![AReaL Fig. 5 — original](images/source/areal-async-rl-fig5.png)
+*Original figure: Fu et al., AReaL (arXiv 2505.24298), p. 9. Local-only file (not committed; copyright).*
+
+![AReaL Table 2 AIME24 vs max staleness — redrawn chart](images/redraw-areal-table2-staleness.svg)
+*Redrawn chart (committed): AIME24 columns of AReaL Table 2 as quoted in the table above. One run per cell; no error bars are reported.*
 
 Two observations from AReaL's table:
 

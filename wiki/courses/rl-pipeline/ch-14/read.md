@@ -24,6 +24,9 @@ IF is the first domain pipeline in this phase because it isolates the grader des
 - **Grader (ch-11):** programmatic checkers for hard constraints, LLM judges or rubrics for soft ones.
 - **Reward composition (ch-12):** how per-constraint results become one scalar, and how constraint reward combines with a quality signal.
 
+![Rocket (RL infrastructure at Microsoft AI) Fig. 2 — original](images/source/mai-rl-infrastructure-fig2.png)
+*Original figure: Rocket (RL infrastructure at Microsoft AI), p. 4. Local-only file (not committed; copyright).*
+
 IF also interacts with every other domain. ch-17 shows that IF appears in nearly every lab recipe, and §8 shows that reasoning RL removes constraint compliance unless IF is trained alongside it. For the applied target of this course, a sales voice agent, the hard constraints include "answer in at most two sentences", "do not quote a price before qualifying", and "always confirm the callback number". These are the constraint types this chapter covers.
 
 ---
@@ -76,6 +79,12 @@ All of the following are from [[ifbench]], with a single model family per row:
 | Removing a category | removing LENGTH or KEYWORDS lowers IFEval most | §4.4, Fig. 6 |
 
 Read the n = 1…6 IFBench row as non-monotone: the peak is 59.5 at n = 3. Only IFEval rises at n = 6. The "5–6 is better" conclusion comes from the Tülu-DPO runs in Fig. 2.
+
+![IFBench Table 1 and Fig. 2 — original](images/source/ifbench-table1-fig2.png)
+*Original figure: IFBench, p. 5. Local-only file (not committed; copyright).*
+
+![IFEval and IFBench vs constraints per instance — redrawn from IFBench Table 1](images/redraw-ifbench-constraint-count.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
 
 ### §2.4 Held-out constraint types
 
@@ -133,6 +142,8 @@ Two properties of this code matter for RL (code-reading observations; no measure
 **Registry size.** `INSTRUCTION_DICT` registers 54 active checker classes; several entries are commented out (`instructions_registry.py` L125–191, counted at this commit).
 
 [figures/if-pipeline.html](figures/if-pipeline.html) shows this path for one prompt: the constraint list, a set of candidate responses, each checker's pass or fail, and the reward each response gets under the three aggregation rules of §4.
+
+![IF pipeline — static snapshot of the interactive figure](images/if-pipeline.png)
 
 ---
 
@@ -210,6 +221,9 @@ A judge parse failure is therefore scored the same as the worst possible answer.
 
 Constraint-only reward narrows the model. From Tülu-DPO, IF-RLVR moved AlpacaEval 2 from 33.5 to 21.3, GSM8K from 84.3 to 83.2 and MMLU from 68.7 to 66.4. A GPT-4.1 judge scored responses with the constraint removed at 7 for the base policy and 6.4 for the IF-RLVR policy, out of 10 ([[ifbench]] Table 3, §5). IF-RLVR responses averaged 210 tokens, against 2,214 for frontier models (App. D.1). The authors also report that IF-RLVR models tend to prioritize the constraint over the task (§1, §5).
 
+![IFBench Table 3 — original](images/source/ifbench-table3.png)
+*Original figure: IFBench, p. 7. Local-only file (not committed; copyright).*
+
 ### §6.2 Three ways to combine
 
 **(a) Gated shaping (IFBench App. E).** With verifiable reward V_i and reward-model score S_i:
@@ -239,6 +253,9 @@ Settings: Llama-3.1-Tulu-3-8B-RM, α = 7, effective batch 512, 8 samples per pro
 3. **Claimed but unfulfilled compliance.** Kimi K2 added a hack-check layer for responses that claim to follow a constraint without doing so ([[kimi-k2]] §3.2.1). The report gives no rate.
 4. **Short, constraint-first answers.** The 210-token average and the 7 → 6.4 judge score in §6.1.
 
+![IFBench Fig. 7 — original](images/source/ifbench-fig7.png)
+*Original figure: IFBench, p. 9. Local-only file (not committed; copyright).*
+
 **Code-level hack surfaces.** The substring count and random-default behaviours in §3 are places where checker semantics differ from instruction semantics. A policy optimizes the checker, not the instruction text.
 
 **Counter-evidence.** GLM-4.5 reports no clear reward hacking up to about 1,000 steps for an IF RL run with rules + RM + critique model (Fig. 9, [[glm-4-5]] §3.4). That is one run with a combined grader, and it shows a combined grader can delay visible hacking. It does not show that hacking is absent.
@@ -261,6 +278,15 @@ MathIF evaluates math problems with 1–3 attached format constraints ([[scaling
 - The only variant that rose above its base on both IF metrics was cold-RL with a format reward on Qwen2.5-1.5B (10.95 / 28.49 vs 10.00 / 27.26) (Table 4).
 - Rollout length: continued RL of R1-Distill-Qwen-1.5B at 1k / 2k / 4k / 8k max length gave HAcc 19.05 / 16.43 / 16.91 / 14.29 and math 28.73 / 36.32 / 40.03 / 39.82 (Table 5). The trend is not monotone at every step.
 - Repeating the constraint after the CoT raised Qwen3-32B HAcc from 43.81 to 59.29 and lowered correctness from 70.00 to 63.81 (Table 6).
+
+![MathIF (Scaling Reasoning, Losing Control) Table 4 — original](images/source/mathif-table4.png)
+*Original figure: MathIF (Scaling Reasoning, Losing Control), p. 8. Local-only file (not committed; copyright).*
+
+![MathIF (Scaling Reasoning, Losing Control) Table 5 — original](images/source/mathif-table5.png)
+*Original figure: MathIF (Scaling Reasoning, Losing Control), p. 9. Local-only file (not committed; copyright).*
+
+![Math accuracy and HAcc vs maximum rollout length — redrawn from MathIF Table 5](images/redraw-mathif-rollout-length.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
 
 The authors' explanation, that distance between instruction and answer dilutes attention to the constraint, is tested only by the constraint-repetition experiment (§5.3). Treat it as an interpretation.
 

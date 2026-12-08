@@ -29,6 +29,9 @@ The open frameworks expose the decisions in this chapter as flags: transport bac
 
 Let the learner be at step s when a token is generated, and let the sampler serve the weights of step v. If the sampler is refreshed every k learner steps and the transfer completes instantly, v is the most recent multiple of k and s − v ∈ {0, …, k − 1}. In Fig. 4 the refreshes are at steps 104, 108, …, 124 and k = 4, so the lag is 0–3 (p. 6).
 
+![Rocket Fig. 4 — original](images/source/rocket-fig4.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 6. Local-only file (not committed; copyright).*
+
 A transfer of duration τ adds lag in one of two ways. If generation continues on old weights during the transfer, tokens generated in that window carry about τ / Δt extra steps of lag. If generation pauses, no stale tokens are produced, but inference is idle for τ. MAI-Thinking-1 states both costs: transfer time "creates inference idleness and additional staleness" (Sec. 3.6.5). The Base 2 post does not say which of the two Rocket does during its 15 s transfer.
 
 ### 1.2 How large the lag term is
@@ -59,6 +62,8 @@ Let S be the bytes of one model copy as the sampler stores it, and R the number 
 If the learner sends one copy into the fleet and the replicas forward it among themselves, the learner sends about S bytes, independent of R. The forwarding work is spread over the inference nodes' own NICs. With a pipelined chain or tree, each node forwards a bounded number of copies, and total time grows slowly with R.
 
 > Interactive: [figures/weight-transfer.html](figures/weight-transfer.html) — a replica-count slider comparing learner-side bytes for per-replica sends and two-stage transfer, a timeline of sampler lag 0 … k − 1 for a refresh every k steps (Rocket k = 4, τ = 15 s), and a step-through of the four in-flight policies of §4 (verl, slime, open-instruct/PipelineRL, AReaL).
+
+![Weight transfer and sampler lag — static snapshot of the interactive figure](images/weight-transfer.png)
 
 ### 2.2 Why NIC bandwidth is the constraint
 
@@ -196,9 +201,18 @@ finally:
 
 `inflight_updates` defaults to True (`data_loader.py` L443). Olmo 3 cites PipelineRL for this mode and measured its throughput effect: on a fixed 2-node benchmark, adding in-flight updates raised throughput from 1,358 to 2,949 tokens/s, after continuous batching and better threading had taken it from 881 to 1,358 ([[olmo-3-rl-pipeline]] Table 23). PipelineRL keeps the stale KV cache by default and measured that sequences continued on stale KV had "only slightly higher KL divergence than recomputed ones" ([[pipelinerl]] §5.1, Fig. 7).
 
+![Olmo 3 Table 23 — original](images/source/olmo-3-rl-pipeline-table23.png)
+*Original figure: Olmo Team, Olmo 3 (arXiv 2512.13961), p. 51. Local-only file (not committed; copyright).*
+
+![PipelineRL Fig. 7 — original](images/source/pipelinerl-fig7.png)
+*Original figure: Piché et al., PipelineRL (arXiv 2509.19128), p. 10. Local-only file (not committed; copyright).*
+
 ### 4.4 Interrupt, discard KV, recompute (AReaL)
 
 AReaL's paper: an `update_weights` request interrupts ongoing generations, the workers discard KV caches computed under the old weights, recompute them under the new weights, and continue decoding ([[areal-async-rl]] §4.1). Its ablation measured that interruptible generation raised generation throughput by 12% (1.5B) and 17% (7B) on 4 nodes, 231k vs 207k and 130k vs 111k tokens/s ([[areal-async-rl]] Fig. 6b). In the current code, the SGLang pause is sent in two steps: a default-mode pause that "aborts in-flight requests and returns their partial output so the client resumes them by extending the prompt", then an in-place pause that raises the scheduler flag (AReaL@bcef492 `areal/engine/sglang_remote.py` L495–515).
+
+![AReaL Fig. 6 — original](images/source/areal-async-rl-fig6.png)
+*Original figure: Fu et al., AReaL (arXiv 2505.24298), p. 10. Local-only file (not committed; copyright).*
 
 ### 4.5 Comparison
 

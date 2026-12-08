@@ -37,6 +37,9 @@ The three domains also run together in production. Rocket's job mixes math, codi
 
 Rocket durations: [[mai-rl-infrastructure]] Fig. 2, from 1.13M rollouts in one day of a production run. DAPO answer conversion: [[dapo]] §3.5.
 
+![Rocket Fig. 2 — original](images/source/mai-rl-infrastructure-fig2.png)
+*Original figure: Rocket post (MAI, RL Infrastructure at Microsoft AI), p. 4. Local-only file (not committed; copyright).*
+
 ---
 
 ## §2 Math: answer-matching graders
@@ -55,6 +58,9 @@ Rocket durations: [[mai-rl-infrastructure]] Fig. 2, from 1.13M rollouts in one d
 | HF Math-Verify recall on WebInstruct-Verified (general science) | 47% | §4.3 |
 | Hybrid grader (rules, then model verifier on rejects), Qwen2.5-7B GRPO average | 55.0 → 57.3 | Table 2 |
 | Generative verifier as RL reward | hacked after about 450 iterations by single-symbol and gibberish outputs | §5.2 |
+
+![Verifier-pitfalls Table 5 — original](images/source/verifier-pitfalls-table5.png)
+*Original figure: Pitfalls of rule- and model-based verifiers (arXiv 2505.22203), p. 12. Local-only file (not committed; copyright).*
 
 Recall falls as the generator gets stronger: the lowest numbers are on Skywork-OR1 responses. The paper names two failure types: equivalent forms in context (0.5π vs 90°) and unit conversion (3 hours vs 180 minutes) ([[verifier-pitfalls]] Technical Details). A false negative gives a correct response a negative advantage, which is the worst error for a policy-gradient method.
 
@@ -113,6 +119,9 @@ When math is solved with a Python tool, the rollout becomes multi-turn and the g
 - **Isolation.** ReTool's sandbox screens code with a regex denylist before running it in a subprocess (`tool_sandbox.py` L112–135). For example, `r"import\s+os"` blocks `import os` but not `from os import path`, because that string contains `import path`, not `import os`. A denylist is a pattern filter, not isolation. rStar2's design runs code in an isolated execution service ([[rstar2-agent]] §3.1).
 - **Cold start for tool use.** SFT on 3K real end-to-end tool-use trajectories gave AIME2025 average@32 of 29.79%, against 3.65% for stitched synthetic trajectories (Qwen3-4B-Instruct-2507) ([[demystifying-agentic-rl]] Table 1).
 
+![rStar2-Agent Fig. 4 — original](images/source/rstar2-agent-fig4.png)
+*Original figure: rStar2-Agent (arXiv 2508.20722), p. 7. Local-only file (not committed; copyright).*
+
 ---
 
 ## §3 Competitive code: execution against tests
@@ -141,6 +150,9 @@ With the threshold at 0.99, any failed test sets the reward to 0, so the code re
 
 Magistral tested a proportional reward (fraction of tests passed). It discarded three times less data, because fewer groups had zero variance, but gave 2% lower LiveCodeBench and slower length growth (24B, 250 steps). The authors suggest partial rewards may give "false signal to incorrect solutions" ([[magistral]] §7.4.1, Fig. 11). This is one study at one scale. It is the only measured partial-vs-binary comparison for code in the cards read.
 
+![Magistral Fig. 11 — original](images/source/magistral-fig11.png)
+*Original figure: Magistral (arXiv 2506.10910), p. 15. Local-only file (not committed; copyright).*
+
 ### §3.3 Test quality
 
 Tests are the reference answer for code, and they can be wrong.
@@ -148,6 +160,9 @@ Tests are the reference answer for code, and they can be wrong.
 - Olmo 3's code pipeline rewrites the problem, generates solutions and tests, keeps solutions that pass more than 80% of tests, and drops failing tests ([[olmo-3-rl-pipeline]] §4.4.2).
 - Magistral discards tests with insufficient agreement across solutions, rewrites tests that have agreement but no passing solution to the most common output, and generates missing tests ([[magistral]] §4.2).
 - R2E-Gym finds that LLM-generated tests separate correct from incorrect patches poorly: for the majority of problems, under 20% of tests do ([[r2e-gym]] §4.2, Fig. 5). This was measured on SWE tasks, and it is a warning for generated tests in any domain.
+
+![R2E-Gym Fig. 5 — original](images/source/r2e-gym-fig5.png)
+*Original figure: R2E-Gym (arXiv 2504.07164), p. 7. Local-only file (not committed; copyright).*
 
 ---
 
@@ -221,6 +236,8 @@ except SandboxTerminatedError as error:
 No source compares these policies on the same task. The choice depends on what the failure mostly reflects. If failures come from the agent's behaviour (looping, running out of context), masking them removes the only signal against that behaviour. rStar2 makes the same argument about overlong filtering: it raised the overlong ratio because repetitive outputs lost their only negative signal ([[rstar2-agent]] §4.3.1). If failures come from the infrastructure, zero reward punishes the agent for the cluster's errors. Record the failure cause per trajectory, so that the choice can be made per cause.
 
 > Interactive: [figures/domain-pipelines.html](figures/domain-pipelines.html) — math, code and SWE pipelines stage by stage, MAI's 102M → 265,617 SWE environment funnel, and a toggle that applies the five failure policies to one GRPO group to show each policy's baseline and advantages (no source compares them).
+
+![Math, code and SWE pipelines — static snapshot of the interactive figure](images/domain-pipelines.png)
 
 ### §4.5 The sandbox fleet
 

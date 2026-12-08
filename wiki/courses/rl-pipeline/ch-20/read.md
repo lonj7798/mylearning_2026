@@ -31,13 +31,21 @@ The accounting in Table 1 (p. 11) makes the cost concrete. It covers "a portion 
 
 The card verified that GPU-hours = hours × 6,000 and % = hours / 2,490 for every row. The table states savings per event; the card does not record how each per-event saving was estimated (for example, which counterfactual restart time was assumed). Treat the numbers as MAI's estimates, not as measured A/B differences.
 
+![Rocket Table 1 — original](images/source/mai-rl-infrastructure-table1.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 11. Local-only file (not committed; copyright).*
+
 Use the figure [recovery-ladder.html](figures/recovery-ladder.html) while reading §3–§6. It shows the ladder rung by rung, what keeps running at each rung, and the Table 1 row for it, with a GPU-count control that rescales GPU-hours.
+
+![Recovery ladder — static snapshot of the interactive figure](images/recovery-ladder.png)
 
 ---
 
 ## §1 What each component holds, and what is lost when it fails
 
 The recovery scope follows from the state each component owns. Using Rocket's Fig. 1 components ([[mai-rl-infrastructure]] p. 3; ch-02):
+
+![Rocket Fig. 1 — original](images/source/mai-rl-infrastructure-fig1.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 3. Local-only file (not committed; copyright).*
 
 | Component | State it owns | Can the state be re-derived? | Cost of losing it |
 |---|---|---|---|

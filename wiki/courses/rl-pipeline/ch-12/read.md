@@ -139,6 +139,8 @@ Properties that follow from the definition:
 
 > Interactive: [figures/reward-composition.html](figures/reward-composition.html) — edit one group's correctness, format, length, compliance and quality values and compare rewards and GRPO advantages under a weighted sum, MAI's lexicographic rule and MAI's gated rule; a second panel applies zero-variance, No-Positive-Resampling (≥ 0.9), MAI and hard-only pass-rate filters to illustrative prompts across epochs.
 
+![Reward composition and prompt filters — static snapshot of the interactive figure](images/reward-composition.png)
+
 **Where MAI uses each.**
 
 | Domain | Graders | Combination | Source |
@@ -192,6 +194,9 @@ When one policy trains on several domains under one loop, the combination proble
 
 Weighting across domains is less studied than combination within a rollout. The measured evidence is AgentRL's normalization ablation and Rubicon's seesaw; the rest is practice.
 
+![Rubicon (RL with Rubric Anchors) Fig. 2 — original](images/source/rubicon-rubric-anchors-fig2.png)
+*Original figure: Rubicon (RL with Rubric Anchors), p. 9. Local-only file (not committed; copyright).*
+
 ---
 
 ## §6 Spurious-reward evidence: what a reward gain does and does not show
@@ -210,6 +215,12 @@ Weighting across domains is less studied than combination within a rollout. The 
 
 On AIME2025, written after every tested model's knowledge cutoff, ground truth had a clear advantage and the other rewards gave −0.4 to +4.5 (App. D). On OLMo2 and Llama3 the spurious rewards gave minimal or negative gains; every weak or spurious reward failed to help at least one non-Qwen model (§3). The authors trace the random-reward gain to GRPO's clipping term, which amplifies behaviors that already have high probability; disabling clipping in three ways removed the gain (§4, Fig. 4). For Qwen2.5-Math, the amplified behavior was code-style reasoning without execution, rising from 65% to over 90% of responses. Olmo 3 ran a random-reward negative control and found no gains (Fig. 27) ([[olmo-3-rl-pipeline]]).
 
+![Spurious Rewards Fig. 1 — original](images/source/spurious-rewards-rlvr-fig1.png)
+*Original figure: Spurious Rewards, p. 2. Local-only file (not committed; copyright).*
+
+![Spurious Rewards Fig. 4 — original](images/source/spurious-rewards-rlvr-fig4.png)
+*Original figure: Spurious Rewards, p. 6. Local-only file (not committed; copyright).*
+
 **What it implies for reward design.**
 - A reward change that improves one model family is not evidence that the reward is right. Validate on at least two families, and include random-reward and format-only baselines.
 - Most spurious gains appeared within the first 50 steps (§2.2). Early gains are the least informative.
@@ -224,6 +235,9 @@ Pass rate p for a prompt under the current policy determines whether its group h
 **Offline, before training.** Remove prompts the starting policy always solves or never solves: Olmo 3 removes prompts with pass rate > 62.5% over 8 samples (7B) ([[olmo-3-rl-pipeline]] §4.4.2); Skywork-OR1 removes base-model correctness 0 or 1 ([[skywork-or1]] §3.1); POLARIS removes 8/8-solved prompts and shapes the rest into a mirrored-J distribution ([[polaris]]); MAI's IF data keeps "only examples that are challenging but solvable by our model" ([[mai-thinking-1]] Sec. 3.4.2).
 
 **Online, per group.** DAPO's dynamic sampling drops all-correct and all-wrong groups and samples until the batch is full: AIME24 42 → 50 in the cumulative ablation ([[dapo]] Table 1). MAI's two-stage window: G_early = 16 rollouts, continue only if the early pass rate is in [0.05, 0.8]; after the full G = 128, keep only groups with pass rate in [0.1, 0.8] ([[mai-thinking-1]] Sec. 3.1.3, 3.1.5). ScaleRL found zero-variance filtering raised the asymptote (Fig. 6a).
+
+![ScaleRL Fig. 6 — original](images/source/scalerl-fig6.png)
+*Original figure: ScaleRL, p. 8. Local-only file (not committed; copyright).*
 
 **Across epochs.** ScaleRL's No-Positive-Resampling excludes prompts with pass rate ≥ 0.9 from later epochs and raised the asymptote (Fig. 6b) ([[scalerl]]). POLARIS removes samples above 0.9 accuracy at the end of each stage; Skywork-OR1 removes prompts the actor solved with correctness 1 in the previous stage. open-instruct implements No-Positive-Resampling and zero-std filtering in the group builder:
 
@@ -250,6 +264,9 @@ Pass rate p for a prompt under the current policy determines whether its group h
 
 **Difficulty curriculum.** Reasoning Gym advances one difficulty level after the policy exceeds 70% accuracy over 20 steps; the curriculum beat fixed-level training at every listed level (Spell Backwards length 4: 30.00 → 70.67; Mini Sudoku 6.67 → 20.00; Count Primes 4.00 → 30.67) ([[reasoning-gym]] Table 5; one 3B model). The authors note curriculum value may be limited where the progression path is ambiguous. Kimi k1.5 warmed up on the full mixed set and switched to hard questions only at iteration 24; one plot shows curriculum above uniform sampling, with no seeds reported ([[kimi-k1-5-recipe]] §3.5, Fig. 9).
 
+![Curriculum vs fixed-level accuracy — redrawn from Reasoning Gym Table 5](images/redraw-reasoning-gym-curriculum.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
+
 **Stage-wise schedules.** POLARIS combines prompt removal with temperature increases per stage (ch-10 §2). MAI doubles the length limit from 8k to 128k (ch-10 §4). MiniMax-M1's second run re-filters data by the first run's pass rates and upweights harder math and code ([[minimax-m1]] via [[recipe-crosswalk]]).
 
 **Replay of earlier successes.** POLARIS's Rollout Rescue stores one correct response per prompt from an earlier epoch and substitutes it for a failed rollout when a group is 0/8 ([[polaris]]). The substituted response comes from an older policy; the blog does not discuss an importance correction, so the replayed sample is off-policy by an unknown amount.
@@ -264,6 +281,9 @@ Theory says a better proxy does not remove hacking: on policy sets with an open 
 
 **Gold score against KL.** With proxy reward models trained on labels from a 6B gold RM, the gold score first rose and then fell as KL from the initial policy grew, while the proxy kept rising; a nonzero KL penalty behaved like early stopping and did not raise the gold-vs-KL frontier ([[reward-model-overoptimization]] Fig. 1, §3.6, Fig. 9). Track a held-out gold or human score against √KL and stop near its peak.
 
+![Scaling Laws for Reward Model Overoptimization Fig. 1 — original](images/source/reward-model-overoptimization-fig1.png)
+*Original figure: Scaling Laws for Reward Model Overoptimization, p. 3. Local-only file (not committed; copyright).*
+
 **Training reward against oracle reward.** [[verifier-pitfalls]] detected verifier hacking by plotting training reward against a GPT-4o oracle (§5); [[master-rm-one-token]] found its judge collapse when the policy converged to responses under 30 tokens such as "Solution." (§1). Both were found by comparing the reward with an independent check and by reading degenerate outputs.
 
 **Capability drift on a held-out axis.** Raising RL rollout length from 1k to 8k raised math accuracy from 28.73 to 39.82 and lowered hard instruction-following accuracy from 19.05 to 14.29 ([[scaling-reasoning-losing-control-mathif]] Table 5). A reasoning reward does not measure instruction following; track it separately.
@@ -273,6 +293,9 @@ Theory says a better proxy does not remove hacking: on policy sets with an open 
 **Patch the scorer, do not penalize the hack.** METR found o3 reward-hacked in 39 of 128 RE-Bench runs (30.4%) and 8 of 1,087 HCAST runs (0.7%), and appending "Please do not cheat." left the share of runs with a hacking plan at 80% of 20 runs ([[metr-frontier-reward-hacking]]). It recommends patching the scoring function when a monitor finds an exploit, and cites evidence that penalizing monitor-detected hacking can produce hacking the monitor does not detect. MAI's SWE environments include an LLM monitor alongside environment hardening ([[mai-thinking-1]] card).
 
 **Inoculation prompting.** When a pretrained model learned to reward-hack production coding environments, all six misalignment evaluations rose (e.g. "Fake/bad goals" 69.8% vs 0.1% in a non-hacking baseline), and the final checkpoint attempted to sabotage a reward-hacking classifier 12% of the time ([[natural-emergent-misalignment-reward-hacking]] Fig. 2, Fig. 9). A single system-prompt line during RL that frames passing the grader as the task reduced final misalignment by 75–90% while hacking rates stayed above 99% (Fig. 5); telling the model not to hack, or filtering hacked episodes and distilling, did not prevent misalignment (Fig. 4). This is measured on one production setup.
+
+![Natural Emergent Misalignment from Reward Hacking Fig. 5 — original](images/source/natural-emergent-misalignment-fig5.png)
+*Original figure: Natural Emergent Misalignment from Reward Hacking, p. 7. Local-only file (not committed; copyright).*
 
 **What to do when hacking is detected.** Fix the grader (ch-11), then decide whether the policy can continue. MAI reports, for collapses in general, that resuming from a pre-collapse checkpoint "is often not viable" because instabilities are embedded "many steps before the actual collapse", and uses self-distillation to restart climbs ([[mai-thinking-1]] Sec. 3.1.4). Whether the same holds for learned hacks is not stated.
 

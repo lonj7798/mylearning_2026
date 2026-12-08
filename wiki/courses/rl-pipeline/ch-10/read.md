@@ -21,6 +21,8 @@ The rollout is where most of the compute goes and where the data distribution of
 
 This chapter follows [[rl-design-guide]] §2 and cites the underlying cards. It assumes the GRPO/DAPO mechanics of [llm-training ch-40](../../llm-training/ch-40/read.md) and the entropy material of [llm-training ch-43](../../llm-training/ch-43/read.md). The interactive figure [rollout-design.html](figures/rollout-design.html) accompanies §2–§4.
 
+![Rollout design calculators — static snapshot of the interactive figure](images/rollout-design.png)
+
 ---
 
 ## §1 How to compare rollout settings
@@ -39,6 +41,12 @@ ScaleRL fits held-out pass rate R_C against RL compute C with a saturating curve
 | 8–32 generations per prompt at fixed total batch | essentially unchanged | App. A.13 |
 
 The method matters more than any single row: the authors fitted after about 1.5K GPU-hours and found run-to-run error on A of about ±0.02 (Fig. 8a). Differences smaller than that are not evidence. A power-law fit to 1.5K–50K GPU-hours predicted A = 1.0, while the sigmoid gave 0.645 against an observed saturation near 0.65 (Summary), so the choice of fit family also matters. All ScaleRL results come from an 8B dense model and a Llama-4 Scout 17B×16 MoE.
+
+![ScaleRL Fig. 8 — original](images/source/scalerl-fig8.png)
+*Original figure: "The Art of Scaling Reinforcement Learning Compute for LLMs" (ScaleRL, arXiv:2510.13786), p. 10. Local-only file (not committed; copyright).*
+
+![ScaleRL Fig. 10 — original](images/source/scalerl-fig10.png)
+*Original figure: "The Art of Scaling Reinforcement Learning Compute for LLMs" (ScaleRL, arXiv:2510.13786), p. 11. Local-only file (not committed; copyright).*
 
 ---
 
@@ -86,6 +94,9 @@ The two studies do not conflict: ScaleRL varied n in the 8–32 range from a fre
 
 **DAPO's two measured steps** ([[dapo]] Table 1, cumulative, single seed, Qwen2.5-32B): overlong filtering (mask truncated samples) raised AIME24 avg@32 from 30 to 36; soft overlong punishment later raised it from 38 to 41. The soft punishment is (Eq. 13): R_length(y) = 0 if |y| ≤ L_max − L_cache; ((L_max − L_cache) − |y|)/L_cache if L_max − L_cache < |y| ≤ L_max; −1 if |y| > L_max. DAPO used 16,384 expected tokens plus a 4,096-token buffer, 20,480 total (§4.1). verl's DAPO reward manager implements the same buffer with a penalty factor:
 
+![DAPO Table 1 — original](images/source/dapo-table1.png)
+*Original figure: "DAPO: An Open-Source LLM Reinforcement Learning System at Scale" (arXiv:2503.14476), p. 9. Local-only file (not committed; copyright).*
+
 ```python
 # verl@8357f1e verl/workers/reward_manager/dapo.py L121-127
             if self.overlong_buffer_cfg is not None and self.overlong_buffer_cfg.enable:
@@ -105,6 +116,9 @@ The two studies do not conflict: ScaleRL varied n in the 8–32 range from a fre
 - Double from short: MAI-Thinking-1 caps rollouts at 8k tokens early and doubles in powers of two to 128k, reporting that this "significantly" reduced inference cost in the low-performance regime (Sec. 3.1.3; no number).
 
 The model's starting state appears to decide which works: POLARIS's 4B model already produced long responses; Skywork's 7B distilled model and MAI's from-scratch climb did not need long budgets early. ScaleRL measured that 32K rather than 14K generation raised the asymptote at the cost of efficiency (Fig. 9).
+
+![ScaleRL Fig. 9 — original](images/source/scalerl-fig9.png)
+*Original figure: "The Art of Scaling Reinforcement Learning Compute for LLMs" (ScaleRL, arXiv:2510.13786), p. 11. Local-only file (not committed; copyright).*
 
 **Length penalties tied to difficulty.** MAI-Thinking-1 uses R_len = ρ_q · |y| / ℓ_max with ρ_q the problem's pass rate, so easy problems are penalized more for length; w_len = 0.25 up to 64k and 0 at 128k ([[mai-thinking-1]] Sec. 3.1.2, 3.1.5). Kimi k1.5's length reward λ = 0.5 − (len − min_len)/(max_len − min_len), given as λ to correct responses and min(0, λ) to incorrect ones, was off at first and constant afterwards; the authors state it can slow early training ([[kimi-k1-5-recipe]] §2.3.3). ch-12 treats length terms as reward components.
 
@@ -226,6 +240,9 @@ With sampler log-probs stored, two training modes are possible. Decoupled mode r
 - PipelineRL: about 2× faster time-to-reward than the most aggressive stable conventional setting, driven by about 2× sample throughput; the conventional baseline's throughput was estimated from a 4-node run plus a correction, not measured at 128 GPUs ([[pipelinerl]] §5).
 - Olmo 3 infrastructure ablation on a fixed 2-node benchmark: 881 tokens/s (OLMo 2) → 975 with continuous batching → 1,358 with better threading → 2,949 with in-flight updates; MBU 12.90% → 43.21% ([[olmo-3-rl-pipeline]] Table 23). Static batching at 32K max and 14,628 mean length would waste up to 54% of compute (§4.4.3). The 7B Think run first took about 15 days without PipelineRL-style updates or TIS; the replication on newer infrastructure took 6 days (§4.4.2).
 - verl fully async: 2.35× wall-clock speedup at similar AIME accuracy (§6 above).
+
+![Olmo 3 infrastructure ablation, generation throughput — redrawn from Table 23](images/redraw-olmo3-infra-throughput.svg)
+*Redrawn from [[olmo-3-rl-pipeline]] Table 23 using only the values quoted above (881 / 975 / 1,358 / 2,949 tokens/s; MBU 12.90% → 43.21%).*
 
 **Bounds used.** MAI-Thinking-1: 5 gradient steps per inference update; rollouts more than 8 updates (40 steps) stale are dropped (Sec. 3.1.5). Olmo 3: max asynchrony 1 (7B Think) or 8 (others) (Table 49). AReaL: admission bound `max_head_offpolicyness`, default 0, 4 in the agent examples ([[areal-agent-pipelines]]). slime: no hard bound found; staleness logged ([[slime-agentic-and-mismatch-examples]]).
 

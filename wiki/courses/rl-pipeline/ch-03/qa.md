@@ -22,3 +22,18 @@
 
 ## Q4. async RL에서는 step마다 training sample 수가 달라지는가? (2026-12-08)
 **Kernel:** 단위를 나눠서 봐야 한다. (1) **prompt/group 수**는 대부분 고정한다. 모자라면 채운 뒤에 학습한다: slime은 `rollout_batch_size` groups를 모으고 reject된 group은 warm queue에서 대체한다. verl V1은 group을 evict하고 prompt 1개로 refill한다. open-instruct는 `global_batch_size`. Olmo 3는 64 prompts × 8 (ch-02 L234–235). (2) **group 안 rollout 수**는 drop 정책에 따라 줄 수 있다. Rocket Base 2는 실패 rollout만 drop하므로 group이 G보다 작아질 수 있다(ch-04 §3 표). (3) **token 수**는 response 길이 때문에 매 step 크게 달라진다. Rocket은 controller가 "packs training segments into learner batches"하며 "batch packing"이 runtime config 항목이지만, 무엇을 기준으로 고정하는지(segment 수인지 token 수인지)는 post에 없다. step마다 token 수가 다르면 loss aggregation(token 평균 vs prompt 평균, ScaleRL)이 gradient 크기에 영향을 준다(→ ch-12). staleness 식의 Δt가 일정하지 않은 이유도 여기에 있다(Q3).
+
+## Q5. GRPO group 안에서도 version이 서로 다를 수 있는가? (2026-12-08)
+**Kernel:** 그렇다. 두 층위에서 섞인다. (a) rollout 하나 안: Fig. 4 slowest rollout은 step 104–124의 6개 version을 사용했다. (b) group 안 rollout 사이: 같이 dispatch되어 같은 version(104)으로 시작해도 길이에 따라 사용한 version 집합이 다르다. Fig. 4 원본 색상 기준으로 fastest는 104–112, median은 104–116, slowest는 104–124를 사용했다(정정: 처음 답에서 "짧은 rollout은 104로 끝"이라고 한 것은 예시였고 Fig. 4와 맞지 않는다). dispatch가 다르거나 drop 후 재시도하면 시작 version부터 다르다. token 단위 보정은 가능하다(token별 sampling log-prob → importance ratio). 열린 질문(learner에게): group의 mean이 서로 다른 policy의 reward를 섞은 값이라면 advantage A_i는 무엇을 측정하게 되는가?
+
+## Q6. Q5에서 rollout의 "길이"는 무엇을 뜻하는가? (2026-12-08)
+**Kernel:** token 수가 아니라 **wall-clock 지속 시간**이다(Fig. 4의 x축은 hours). weight refresh는 learner step 기준이라 시간에 따라 일어나므로, 오래 실행된 rollout일수록 더 많은 refresh를 건넌다. 지속 시간을 늘리는 요인: turn 수, tool latency, inference queue 대기(read.md §2.3 표).
+
+## Q7. "token 단위로 보정할 수 있다"는 무슨 뜻인가? (2026-12-08)
+**Kernel:** sampler는 token마다 그 token을 만든 version의 확률 q를 기록한다. learner는 같은 token에 대해 자기 weight로 확률 π를 다시 계산하고, ratio ρ = π / q를 그 token의 gradient 가중치로 곱한다(importance sampling). 예: token "할인"이 q = 0.20(step-104 sampler)이고 learner에서 π = 0.30이면 ρ = 1.5, π = 0.05이면 ρ = 0.25다. q가 token별로 기록되므로, rollout 안에서 version이 섞여도 token마다 자기 생성 확률로 보정된다. ρ가 너무 크면 분산이 커지므로 상한을 둔다(TIS; open-instruct/Olmo 3 상한 2.0, ch-01 §3; 상세 ch-07). 한계: 이 보정은 token의 sampling 분포만 고친다. group mean(baseline)이 여러 policy의 reward를 섞은 문제(Q5)는 고치지 않는다.
+
+## Q8. sampler는 생성된 token의 log-prob만 저장하는가? (2026-12-08)
+**Kernel:** 그렇다. 기본은 token마다 scalar 1개(샘플된 token의 log q)와 version이다. Rocket store에는 "token IDs and sampling log probabilities"가 있다(ch-02 L41). ρ = π/q는 샘플된 token의 q만 있으면 계산되므로 전체 vocab 분포는 필요 없다. 전체 분포는 크기 때문에 비현실적이다(teacher 계산: 100K token × 150K vocab × 2 byte ≈ 30 GB/trajectory, scalar만 저장하면 ≈ 0.4 MB). 추가로 저장하는 경우: MoE routing replay(token별 routed experts; verl 옵션, MAI-Thinking-1), top-p mask replay(MAI-Thinking-1, mask 없이 학습하면 "catastrophic off-policy mismatch").
+
+## Q9. AReaL의 decoupled objective는 어떻게 작동하는가? (2026-12-08)
+**Kernel:** read.md §5.3 L272–304. policy는 세 개다: π_behav(생성한 stale sampler), π_prox(이번 update 직전 learner, learner가 다시 forward해서 계산), π_θ(update 중인 policy). naive PPO는 π_θ/π_behav를 [1−ε, 1+ε]로 clip하므로 trust region의 중심이 stale policy에 놓인다. 분해: π_θ/π_behav = (π_θ/π_prox) × (π_prox/π_behav). 앞의 factor만 clip하고(중심 = 최근 policy), 뒤의 factor는 gradient 없는 importance weight로 곱한다(clamp/mask). 예: π_behav = 0.10, π_prox = 0.25, π_θ = 0.27, A > 0, ε = 0.2. naive ratio 2.7 > 1.2이므로 clip되어 gradient 0이다. decoupled는 0.27/0.25 = 1.08이라 clip 안이므로 gradient가 흐르고, weight 0.25/0.10 = 2.5를 곱한다. 결과(AReaL Table 2): η = 4에서 naive 23.3 vs decoupled 42.2. η = ∞에서는 36.9 vs oracle 42.0. tolerance가 커질 뿐 cost가 사라지지는 않는다(L213).

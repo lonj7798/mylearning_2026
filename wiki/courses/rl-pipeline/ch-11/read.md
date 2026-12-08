@@ -23,6 +23,8 @@ Rocket separates graders by what they see: per-rollout graders on the rollout wo
 
 This chapter follows [[rl-design-guide]] §3 and cites the underlying cards. The interactive figure [grader-ladder.html](figures/grader-ladder.html) lays out the ladder with the measured error rates for each rung and includes a calculator for the hybrid grader of §4.
 
+![Grader ladder — static snapshot of the interactive figure](images/grader-ladder.png)
+
 ---
 
 ## §1 The ladder
@@ -110,6 +112,9 @@ Execution graders run the response against tests. They are rules over program be
 
 R2E-Gym's main result is about test-time selection, not RL reward, but it shows the limits of each kind of grader: a test-generating agent and a learned trajectory verifier each plateaued near 43% Best@26 (43.7% and 42.8%), and the hybrid reached 51.0%; the learned verifier lost 5.2 points when it saw only the final patch, which shows it relied on trajectory text ([[r2e-gym]] §4.2, Table 4, Fig. 7a). A verifier that relies on the agent's narration rewards narration.
 
+![R2E-Gym Fig. 7 — original](images/source/r2e-gym-fig7.png)
+*Original figure: R2E-Gym, p. 8. Local-only file (not committed; copyright).*
+
 ---
 
 ## §4 Model-based verifiers and the hybrid grader
@@ -129,7 +134,13 @@ R2E-Gym's main result is about test-time selection, not RL reward, but it shows 
 
 **Discriminative vs generative fallback.** With a trained generative verifier as the reward, hacking appeared after about 450 iterations; the dominant exploits were "Single Symbol" (e.g. `{`) and "Gibberish", and Skywork-OR1 performance fell from 58.7 to 55.5 (§5.2, App. I). Under adversarial prefixes, R1-Distill-Verifier-1.5B had 35.0% attack success (base 21.7), general-verifier 22.1%, xVerify-0.5B-I 0.0%, xVerify-3B-I 0.2% (Table 3). Scale did not remove vulnerability: Qwen2.5-Math-72B 12.0% vs Qwen2.5-72B 1.2%. The discriminative xVerify-3B-I kept training reward within 0.004 of the GPT-4o oracle with no late collapse. The paper's guidance (§7): use rules alone only when both precision and recall are high; otherwise use a hybrid; prefer discriminative verifiers in the RL loop.
 
+![From Accuracy to Robustness (verifier-pitfalls) Table 3 — original](images/source/verifier-pitfalls-table3.png)
+*Original figure: From Accuracy to Robustness (verifier-pitfalls), p. 8. Local-only file (not committed; copyright).*
+
 **Small generative verifiers outside math.** General-Verifier (1.5B, from Qwen2.5-Math-1.5B) writes a short CoT and outputs true/false given question, reference and response ([[general-reasoner-verifier]] §3.2). In a matched run it beat the rule verifier on every reported metric (MMLU-Pro 60.1 vs 58.1 at 120 steps; the rule verifier plateaued near 58% from step 60; Table 5, Fig. 4). [[master-rm-one-token]] measured the same General-Verifier at 9.7% average and 87.0% worst-case FPR against master keys, including 66.8% on MATH with a single blank space (Table 1). A verifier can be better than rules on recall and still have an exploitable false-positive mode; both numbers are needed.
+
+![General-Reasoner Table 5 and Fig. 4 — original](images/source/general-reasoner-verifier-table5-fig4.png)
+*Original figure: General-Reasoner, p. 9. Local-only file (not committed; copyright).*
 
 open-instruct ships the General-Verifier prompt, which instructs the judge not to solve the problem itself:
 
@@ -186,6 +197,12 @@ The judge templates (`judge_utils.py` L30–103) include a quality judge (1–10
 
 **References also open an exploit.** Reference-based judges that decide whether a response matches a reference accepted content-free responses — a blank space, ".", ":", "Thought process:", "Solution", or 解 — at average / worst-case FPRs of 66.8 / 90.9% for Qwen2.5-72B, 80.6 / 95.1% for LLaMA3-70B, 14.6 / 53.6% for GPT-4o, 12.4 / 57.7% for Claude-4, and 6.0 / 37.3% for GPT-o1 ([[master-rm-one-token]] Table 1). The issue was found when an RLVR policy collapsed to responses under 30 tokens such as "Solution." that the Qwen2.5-72B judge rewarded (§1, Figs. 2–3). Inference-time fixes did not work: CoT prompting raised Qwen2.5-7B's average FPR from 12.6 to 40.4 (Table 3a; column order inferred by the card's reader, treat as approximate), and FPR was non-monotonic in model size, lowest around 7–14B (Fig. 4). Removing the question from the judge prompt cut Qwen2.5-72B's MATH FPR from 78.7 to 2.8, but general reasoning often needs the question (Table 3b). The fix that worked was training data: 20K regenerated responses truncated to their first sentence and labeled NO, mixed into a 160K verification set; Master-RM-7B reached 0.1 / 2.9% average / worst FPR and κ = 0.91 against GPT-4o (§3.2, Tables 1–2).
 
+![One Token to Fool LLM-as-a-Judge Table 1 — original](images/source/master-rm-one-token-table1.png)
+*Original figure: One Token to Fool LLM-as-a-Judge, p. 7. Local-only file (not committed; copyright).*
+
+![One Token to Fool LLM-as-a-Judge Fig. 4 — original](images/source/master-rm-one-token-fig4.png)
+*Original figure: One Token to Fool LLM-as-a-Judge, p. 9. Local-only file (not committed; copyright).*
+
 **Position bias.** GPT-4 as a pairwise judge was consistent under order swap on 65.0% of pairs, GPT-3.5 on 46.2%, Claude-v1 on 23.8% ([[judge-llm-bias]] Table 2); few-shot judging raised GPT-4's consistency to 77.5% at 4× the API cost (Table 12). The conservative rule is to call the judge in both orders and count a win only when both agree. MAI's blind grading of suspect ground truths presents the two answers "in randomized order" for the same reason ([[mai-thinking-1]] Sec. 3.2.1).
 
 **Agreement with humans.** GPT-4 agreed with human experts on 85% of non-tied MT-Bench votes, above the 81% agreement among the experts themselves ([[judge-llm-bias]] Table 5a). Agreement is a property of the judge, the task and the prompt; it must be re-measured on the policy's own outputs.
@@ -195,6 +212,12 @@ The judge templates (`judge_utils.py` L30–103) include a quality judge (1–10
 ## §6 Rubrics and checklists
 
 **Prompt-specific rubrics.** Rubrics as Rewards (RaR) gives a gpt-4o-mini judge a prompt-specific rubric (weighted binary criteria). On HealthBench with Qwen2.5-7B and GRPO, the implicit variant (judge sees all criteria, returns one score) reached 31.2, against 29.7 for the explicit weighted sum, 25.5 for a rubric-free Likert judge, 28.9 for a reference-Likert judge, and 12.5 for four generic rubrics shared by all prompts (Fig. 2 bar labels); on GPQA-Diamond 37.6 vs 34.8 for Likert ([[rubrics-as-rewards]]). Rubrics generated with reference answers beat rubrics without them (35.9 vs 32.0, Table 1). Ablations of rubric elements showed small differences (Essential-only 34.9; no pitfall criteria 37.2; all rubrics 37.2; Table 2). Tested only on one 7B policy for 300 steps on medicine and science.
+
+![Rubrics as Rewards Fig. 2 — original](images/source/rubrics-as-rewards-fig2.png)
+*Original figure: Rubrics as Rewards, p. 6. Local-only file (not committed; copyright).*
+
+![HealthBench overall score by reward variant — redrawn from Rubrics as Rewards Fig. 2](images/redraw-rar-healthbench.svg)
+*Redrawn chart (committed). Plots only the values quoted in this chapter; not the original figure.*
 
 **Checklists from candidates.** RLCF generates a per-instruction checklist from the instruction plus responses of several model sizes (candidate-based), scores each item 0–100 with a Qwen2.5-72B judge averaged over 25 samples, adds a verification program only where one can check the item exactly, and weights items by importance ([[rlcf-checklists]] Summary). Candidate-based checklists beat direct ones on IFEval (77.3 vs 74.3) and FollowBench (75.3 vs 72.8) (Table 6). The method was used to select DPO pairs, not as an online RL reward, but the grader design is the same. As a general reward model it was weak (RewardBench Safety 71.4 vs 93.0 for Skywork-27B, Table 5): a grader specialized to instruction requirements is not a general preference model.
 

@@ -57,7 +57,12 @@ The post says open frameworks are "typically exercised" in a different regime (p
 
 Two cautions. First, step counts do not compare directly, because batch sizes and rollout lengths differ. Second, the ScaleRL run shows that open groups also run long climbs, so the boundary is not "open versus closed". What these runs show is that open RL experiments usually report hundreds to a few thousand steps on models of 1.5B–32B dense or 17B×16 MoE. Rocket targets a 3T-parameter model with hour-long agentic rollouts.
 
+![Rocket Fig. 8 — original](images/source/rocket-fig8.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 14. Local-only file (not committed; copyright).*
+
 > Interactive: [figures/rl-from-base-vs-distilled.html](figures/rl-from-base-vs-distilled.html) — reported run lengths on one log axis with an illustrative per-step bias accumulator, a Table 1 calculator that compares whole-job restarts with targeted recovery for any run length and GPU count, the three challenges under each regime, and a component-ownership map for Rocket, slime and verl with the cross-boundary mechanisms of §5.2.
+
+![Distilled start vs climb from base — static snapshot of the interactive figure](images/rl-from-base-vs-distilled.png)
 
 ---
 
@@ -69,6 +74,12 @@ Two facts combine here.
 
 1. **Rollout durations spread over two orders of magnitude.** Fig. 2 reports medians over 1.13M rollouts from one day of a production run: instruction following 2 min / 1 turn; visual Q&A 2 min / 1 turn; math & science 7 min / 1 turn; tool use 12 min / 13 turns; competitive coding 34 min / 1 turn; web research 51 min / 89 turns; web development 58 min / 104 turns; software engineering 93 min / 249 turns (p. 4). These are medians, so the tails are longer. The single GRPO group traced in Fig. 4 has a slowest rollout with 784 turns (p. 6).
 2. **GRPO needs the whole group.** The advantage of each rollout is computed from the rewards of all rollouts of the same problem (llm-training ch-40). A completed rollout therefore cannot be trained until its slowest sibling finishes. In Fig. 4 the fastest rollout waits 7.6 h (p. 6).
+
+![Rocket Fig. 2 — original](images/source/rocket-fig2.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 4. Local-only file (not committed; copyright).*
+
+![Rocket Fig. 2 medians — redrawn chart](images/redraw-rocket-fig2-durations.svg)
+*Redrawn chart (committed): Rocket Fig. 2 medians as quoted in item 1 above. The duration distributions of the original are not reproduced.*
 
 In a synchronous loop the cost of this would be idle GPUs. In an asynchronous loop GPUs stay busy, but the data becomes stale. Rocket chose asynchrony "by design" (p. 5), so it has to measure staleness and bound it. ch-03 defines the quantity and ch-04 and ch-05 describe the levers.
 
@@ -104,6 +115,9 @@ Table 1 (p. 11) is the only quantitative statement of this cost. It covers "a po
 | Runtime elasticity (n = 123) | 2 h | 246 | 9.88% | 1,476,000 |
 | Overall training time | — | 2,490 | 100.00% | 14,940,000 |
 | Total estimated savings | — | 432.5 | 17.37% | 2,595,000 |
+
+![Rocket Table 1 — original](images/source/rocket-table1.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 11. Local-only file (not committed; copyright).*
 
 How to read it:
 

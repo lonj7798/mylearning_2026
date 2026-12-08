@@ -29,6 +29,8 @@ The applied target of this course needs several of these domains at once: IF (fo
 
 The figure [figures/stage-recipes.html](figures/stage-recipes.html) shows these orders as side-by-side timelines. Filter by domain to see where IF, reasoning, agentic and alignment training appear in each recipe.
 
+![Stage recipes by lab — static snapshot of the interactive figure](images/stage-recipes.png)
+
 | Lab | Reported order (post-training) | Where IF sits | Where search / agentic sits | Where preference alignment sits | Source |
 |---|---|---|---|---|---|
 | **MAI Thinking 1** | three specialist climbs with one shared recipe: STEM + competitive code (longest); agentic coding + tool use, run jointly with STEM; helpfulness + safety → consolidation SFT → short final RL at 128k keeping some STEM/code | helpfulness + safety climb (IF primary in that climb's lexicographic reward) | agentic climb (SWE, tool use); no web-search climb | helpfulness + safety climb | [[mai-thinking-1]] Fig. 12, Sec. 3.2–3.5 |
@@ -41,6 +43,9 @@ The figure [figures/stage-recipes.html](figures/stage-recipes.html) shows these 
 | **Nemotron 3 Nano** | SFT → RLVR (all environments at once) → RLHF (GenRM) → RLVR | both RLVR stages (46K IF + 3K multi-turn IF) | both RLVR stages (Workplace Assistant, banking agent) | RLHF between the two RLVR stages | [[nemotron-ultra-recipe]] NR §3.2–3.3 |
 | **Tülu 3** (reference) | SFT → length-normalized DPO → RLVR (PPO, math + IF) | last stage (RLVR) | none | DPO before RLVR | [[rlvr-tulu3]]; [[tulu-3]] |
 | **Magistral** (reference) | Medium: RL only, from Mistral Medium 3 Instruct. Small: SFT on Medium traces → RL | not trained in RL (internal IFEval 86.8 → 87.4 after math+code RL) | none | none | [[magistral]] §5, §7.3 |
+
+![MAI Thinking 1 Fig. 12 — original](images/source/mai-thinking-1-fig12.png)
+*Original figure: MAI-Thinking-1 technical report, p. 31. Local-only file (not committed; copyright).*
 
 **Ambiguity noted.** For GLM-4.5, the cards record both a General-chat expert trained with RL in stage 1 and a statement that "general RL" is "the final stage of post-training" ([[glm-4-5]] §3, §3.4). The cards do not settle whether the final general RL runs on the unified model or is the General-chat expert's RL. The figure shows the two readings.
 
@@ -71,12 +76,24 @@ Statements in the recipes are of three kinds, and this section keeps them separa
 - **Magistral, Table 5 (cross-domain).** From one 24B checkpoint at AIME'24 32.2 / LiveCodeBench v5 22.7: math-only RL reached 62.5 / 38.3, and code-only RL reached 49.7 / 42.7 ([[magistral]] §6.1). Each single-domain run improved the other domain, which is positive transfer between math and code.
 - **ScaleRL, Fig. 11.** Joint math + code training gave parallel per-domain trends ([[scalerl]] §5). No interference is visible in the fitted curves.
 
+![Olmo 3 7B Think IFEval and IFBench by stage, redrawn](images/redraw-olmo3-if-by-stage.svg)
+*Redrawn chart: Olmo 3 Table 24 values as quoted in the list above; not the original table.*
+
+![Magistral Table 5 — original](images/source/magistral-table5.png)
+*Original figure: Magistral (arXiv 2506.10910), p. 10. Local-only file (not committed; copyright).*
+
+![ScaleRL Fig. 11 — original](images/source/scalerl-fig11.png)
+*Original figure: ScaleRL (arXiv 2510.13786), p. 12. Local-only file (not committed; copyright).*
+
 ### §2.3 Measured, in controlled studies outside lab recipes
 
 - **Reasoning RL erodes IF.** Long-CoT SFT and GRPO on math lowered constraint compliance in 15 of 16 variants ([[scaling-reasoning-losing-control-mathif]] Table 4).
 - **IF RL erodes general quality.** IF-RLVR from Tülu-DPO lowered AlpacaEval 2 from 33.5 to 21.3 ([[ifbench]] Table 3).
 - **Mixed domains beat math-only off-domain.** SuperGPQA 34.2 vs 29.8 at 7B, 39.5 vs 35.6 at 14B ([[general-reasoner-verifier]] Table 4).
 - **Multi-environment agents.** One policy trained on five environments averaged 67.7 against 67.8 for the best single-task policies, while single-task policies fail elsewhere (DB policy 0.2 on ALFWorld) ([[agentrl]] Table 4).
+
+![MathIF Table 4 — original](images/source/mathif-table4.png)
+*Original figure: Scaling Reasoning, Losing Control / MathIF (arXiv 2505.14810), p. 8. Local-only file (not committed; copyright).*
 
 ### §2.4 Reading the evidence
 
@@ -131,6 +148,12 @@ An unknown tag logs a warning and skips the reward, so that row's reward stays 0
 
 **Weights in prompts vs tokens.** MAI's consolidation SFT mixture is 56 / 11 / 33% by sample and 89 / 9 / 2% by token for STEM + coding / agentic / helpfulness + safety ([[mai-thinking-1]] Table 10). Under a token-level loss over the global batch (MAI's RL objective, Sec. 3.1.1), a domain's share of the gradient is its token share. A helpfulness prompt with a 500-token answer and a STEM prompt with a 30,000-token answer differ by 60× in gradient weight at equal prompt count (illustrative lengths). State mixture weights in both units.
 
+![MAI Thinking 1 Table 10 — original](images/source/mai-thinking-1-table10.png)
+*Original figure: MAI-Thinking-1 technical report, p. 49. Local-only file (not committed; copyright).*
+
+![MAI Thinking 1 consolidation mixture by sample and by token, redrawn](images/redraw-mai-consolidation-mixture.svg)
+*Redrawn chart: MAI Thinking 1 Table 10 values as quoted above; not the original table.*
+
 **No ablation.** No recipe carded here prints an ablation of mixture weights ([[recipe-crosswalk]] Guideline; [[olmo-3-rl-pipeline]] Verification: "Not reported: per-domain reward weights in the final mix"). Weights are set by judgment and adjusted. That is the practical reason to make them runtime-changeable.
 
 ---
@@ -147,6 +170,9 @@ An unknown tag logs a warning and skips the reward, so that row's reward stays 0
 | software engineering | 93 min | 249 |
 
 Source: [[mai-rl-infrastructure]] Fig. 2.
+
+![Rocket Fig. 2 — original](images/source/mai-rl-infrastructure-fig2.png)
+*Original figure: Rocket post (MAI, RL Infrastructure at Microsoft AI), p. 4. Local-only file (not committed; copyright).*
 
 A joint stage mixes rollouts whose medians differ by 46× (2 min vs 93 min). Three consequences follow:
 

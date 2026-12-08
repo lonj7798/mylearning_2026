@@ -21,6 +21,8 @@ The levers in this chapter are configuration and scheduling decisions, not algor
 
 **Interactive figure.** [figures/inference-vs-staleness.html](figures/inference-vs-staleness.html) lets you scale inference capacity with the batch size fixed or scaled, and shows the step interval, learner utilization, and the staleness each Fig. 2 problem type accumulates while its rollout runs. Use it with §5.
 
+![Inference capacity vs staleness — static snapshot of the interactive figure](images/inference-vs-staleness.png)
+
 ---
 
 ## §1 Which lever acts on which term
@@ -56,6 +58,9 @@ A side effect: priority also bounds how long a rollout runs, because its turns a
 ### 2.2 Consequences for timeouts and resources
 
 "Even with this automatic scaling, new rollouts can wait for a long time before their first request. Each rollout in Figure 4 waits 24 minutes before its first inference request begins. Rollout-level timeouts must account for this wait, and rollouts may hold VMs and other resources before generation starts" (p. 7).
+
+![Rocket Fig. 4 — original](images/source/rocket-fig4.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 6. Local-only file (not committed; copyright).*
 
 Two concrete problems follow.
 
@@ -118,6 +123,9 @@ This reverses Rocket v1. MAI-Thinking-1's problem worker sent 16 then 128 reques
 ### 3.2 Why a retry costs a full rollout of staleness
 
 A retried rollout starts from its first token again. Its duration is a fresh draw from the task's duration distribution, and it starts late. For the siblings, the group-completion time becomes (failure time + retry duration) instead of the original rollout's duration. For an SWE task with a 93-minute median (Fig. 2), one retry can add on the order of the median duration to the wait of every completed sibling. Under the step interval Δt, that is 93 min / Δt extra learner steps of staleness for all of them.
+
+![Rocket Fig. 2 — original](images/source/rocket-fig2.png)
+*Original figure: Microsoft AI, "RL infrastructure at Microsoft AI" (Rocket post), p. 4. Local-only file (not committed; copyright).*
 
 ### 3.3 Why dropping changes the baseline
 

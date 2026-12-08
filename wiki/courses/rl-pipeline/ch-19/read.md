@@ -23,9 +23,14 @@ The earlier grader chapter (ch-11) treated judges as one rung of a ladder whose 
 2. **Human agreement sets a ceiling.** On SpeechJudge's naturalness pairs only 51.5% had full rater agreement and 17.2% weak agreement ([[speechjudge]] §3.2, Fig. 3). On MT-Bench, human experts agreed with each other on 81% of non-tied votes ([[judge-llm-bias]] Table 5a). A judge cannot be validated beyond the agreement of the people it imitates.
 3. **The algorithm choice interacts with the reward.** Online RL samples the current policy and asks the judge about outputs it has never seen, which is where judge errors are largest. Offline DPO never queries a judge on new outputs but trains on a fixed distribution. §8 collects what labs chose and the few head-to-head measurements.
 
+![Gao et al. Fig. 1 — original](images/source/reward-model-overoptimization-fig1.png)
+*Original figure: Gao et al., "Scaling Laws for Reward Model Overoptimization" (arXiv 2210.10760), p. 3. Local-only file (not committed; copyright).*
+
 The learner's applied target is a sales voice agent whose quality is mostly subjective: whether a reply sounds natural, whether it answers before it pitches, whether the voice sounds human. This chapter is the reward-design basis for the capstone (ch-22) and the human-likeness bonus (ch-23).
 
 The figure [subjective-reward.html](figures/subjective-reward.html) shows the pipeline from human pairs to RL with the failure-mode check that belongs at each stage. Open it before §2; its stages follow §2–§7 in order.
+
+![Subjective-reward pipeline — static snapshot of the interactive figure](images/subjective-reward.png)
 
 ---
 
@@ -50,6 +55,9 @@ The first three are properties of the reward before training. The fourth only ap
 
 **Report accuracy by preference strength.** Llama 2's helpfulness RM: 79.1% on "significantly better", 66.9% "better", 59.8% "slightly better", 54.5% "negligibly better / unsure" (App. A.3.3 Table 28, in [[bradley-terry-rm]]). A single average accuracy hides that the RM is near chance on exactly the pairs an RL policy produces late in training, when its samples differ in small ways.
 
+![Llama 2 RM accuracy by preference strength — redrawn chart](images/redraw-rm-accuracy-by-strength.svg)
+*Redrawn chart: the four accuracies quoted above (Llama 2 App. A.3.3 Table 28, via [[bradley-terry-rm]]); dashed line = 50% chance.*
+
 **Data quality dominates data quantity.** Skywork-Reward-V2 trained plain BT RMs on 26M curated pairs and ranked first among open RMs on seven benchmarks (8B average 85.8, Table 1). Its ablations ([[skywork-reward-v2]] §4.3–4.4, Table 6):
 
 - adding 12M uncurated pairs did not surpass the seed model;
@@ -60,6 +68,9 @@ The first three are properties of the reward before training. The fourth only ap
 The authors also cite concurrent work reporting that subjective preference learning does not show the data-scaling behavior that objective preferences show (§4.3). That is a cited claim, not a measurement in this paper.
 
 **Natural signals need filters.** LitBench built creative-writing pairs from r/WritingPrompts upvotes ([[litbench]] §3.2): each story ≥10 upvotes, ≤2,048 tokens, ≥50 words; pairs need an upvote gap ≥25% and the higher-voted story must be posted later (so it cannot have gathered votes by being earlier); lengths are pruned to a symmetric length-difference histogram. The filter ablation (Fig. 7, Llama-3.2-1B BT RMs): a lightly filtered set of 395K pairs saturated at 65%; 1.03M timestamp-paired pairs without length filtering saturated at 70% and were length-biased; the filtered 43,827-pair training set did better. For a sales agent the natural signals are call outcomes and ratings; the same three controls apply (minimum gap, exposure control, length balance).
+
+![LitBench Fig. 7 — original](images/source/litbench-fig7.png)
+*Original figure: LitBench (arXiv 2507.00769), p. 8. Local-only file (not committed; copyright).*
 
 **A small in-domain RM can beat a frontier judge.** On LitBench, a Llama-8B BT RM reached about 78% versus 73% for Claude-3.7-Sonnet zero-shot (§5, Fig. 4). In a human study on new LLM-written stories, crowd-workers chose the RM-preferred story 57% of the time and the RM-rejected one 41% (§5, Fig. 8); Claude-3.7-Sonnet as a selector was at chance in that study.
 
@@ -141,11 +152,17 @@ A rubric turns "is this good?" into several narrower questions, each closer to v
 - **Checklists generated from candidate responses beat checklists from the instruction alone:** IFEval 77.3 vs 74.3, FollowBench 75.3 vs 72.8 ([[rlcf-checklists]] Table 6). RLCF uses the checklist score to choose DPO pairs, an offline method (§8).
 - **Score aspects separately.** UltraFeedback's four-aspect annotation gave 65.2% on WebGPT vs 62.0% for one overall score ([[ultrafeedback]] Table 2).
 
+![Rubrics as Rewards Fig. 2 — original](images/source/rubrics-as-rewards-fig2.png)
+*Original figure: Rubrics as Rewards (arXiv 2507.17746), p. 6. Local-only file (not committed; copyright).*
+
 **Rubrics for style.** Rubicon used a bank of more than 10,000 rubrics on about 5K samples and raised Qwen3-30B-A3B's average on seven open-ended benchmarks from 65.29 to 70.50 (Table 1). Its "Plain Narrative" style rubric scores voice/tone, content, and language on 1–5, with imperatives such as "Any hint of artificiality is a significant failure" (§4.2). The paper supports the "less AI-like" effect with case studies only; no human-likeness metric is reported ([[rubicon-rubric-anchors]] §4.2, Verification).
 
 **Vetoes.** Rubicon's Reward Hacking Defense Rubric was written after inspecting anomalously high-reward rollouts. A deterministic filter flags "prefatory sycophancy" (praise of the user's prompt) and "laudatory self-evaluation" (meta-commentary on the response's own merit); flagged responses get a null score regardless of other dimensions (App. A.1). The authors report fewer reward spikes; no number is given (§3.2). The two flagged patterns are the same two features RLMT measured rising under a scalar RM (§7).
 
 **The seesaw between objectives.** Rubicon trained single objectives to see interference: creativity-only training cost Collie −6.0 and IFEval −5.9; instruction-only training cost EQ-Bench3 −2.2 (§4.4, Fig. 2). Its final recipe trains instruction-following with verifiable checks and static rubrics first, then creative and social tasks with instance-specific rubrics (§3.1). Even so, the released model lost 1.85 IFEval points, 2.65 GPQA-D and 4.34 LCB v5 (Tables 1–2).
+
+![Rubicon Fig. 2 — original](images/source/rubicon-rubric-anchors-fig2.png)
+*Original figure: Rubicon, "Reinforcement Learning with Rubric Anchors" (arXiv 2508.12790), p. 9. Local-only file (not committed; copyright).*
 
 **Gating instead of summing.** MAI-Thinking-1 combines its helpfulness rewards lexicographically with instruction-following rewards primary; safety uses an aggregator in which a non-compliant response gets the minimum reward; the style judge (0/1/2) is applied only after the verifiable and safety gates ([[mai-thinking-1]] Sec. 3.4). The report gives the rule, not an ablation. The reason a gate is preferable to a weighted sum for style is that a weighted sum lets a large style score compensate a constraint failure; a gate does not. That is design reasoning, not a measured comparison.
 
@@ -193,6 +210,9 @@ Calibration is a procedure, not a single number. The sources give these steps an
 | Proxy metric near chance | UTMOS 53.7%, DNSMOS 57.9% agreement with human naturalness preferences | MOS predictors were not built for pairwise naturalness of modern TTS | [[speechjudge]] Table 2 |
 | Seesaw between objectives | creativity-only: Collie −6.0, IFEval −5.9 | shared parameters, conflicting rewards | [[rubicon-rubric-anchors]] §4.4 |
 
+![RLMT Table 8 — original](images/source/rlmt-think-chat-table8.png)
+*Original figure: RLMT, "Language Models that Think, Chat Better" (arXiv 2509.20357), p. 17. Local-only file (not committed; copyright).*
+
 **Correlation versus causation in this table.** The planted-hack row is causal: the authors added the bonus and measured its spread. The think-vs-no-think difference in that row is a comparison between two trained configurations; it shows thinking models picked up the hack faster in that setup, not why. The Table 9 organic features are measured as differences between RL and SFT checkpoints; that they were caused by RM exploitation is the authors' reading, consistent with but not proven by the data. The sycophancy row measures the preference model's preference, not a trained policy's behavior; [[sycophancy-in-lms]] separately reports that sycophancy rose during Claude 2 RL training (§4.2).
 
 **Detection rule.** For every failure in the table, the feature is cheap to compute (length, bullet count, phrase regex, a classifier for praise). The measurement that converts these into an alarm is the RL − SFT delta tracked per step, plus a planted hack at the start of the run to verify that the monitoring catches spread within the step budget of one evaluation interval.
@@ -223,6 +243,9 @@ The algorithm crosswalk (ch-18, [[algorithm-crosswalk]]) lists what labs used. F
 2. **GRPO vs DPO on instruction following** with the same prompts and verifiers: IFEval 89.65 vs 79.67 ([[ifbench]] Table 5 via [[algorithm-crosswalk]]). Favors online RL; the reward is verifiable here, not subjective.
 3. **Online vs offline DPO for TTS naturalness** (Qwen2.5-0.5B-TTS, [[speechjudge]] Fig. 6a): naturalness CMOS vs base — offline DPO on INTP 0.18, offline DPO on SpeechJudge-Data 0.16, offline DPO on judge-relabeled INTP 0.21, online DPO with the judge as reward 0.25 ± 0.09. Favors online use of the judge. Note the ±0.09 interval overlaps the offline values.
 4. **DPO vs PPO vs Best-of-N for TTS** on the same real-vs-generated pairs ([[speechalign]] Table 3, LibriSpeech WER): RLHF-PPO 7.1, BoN 8.0, DPO-Iter1 6.7, DPO-Iter3 6.0. Favors iterated DPO, which is itself an on-policy loop (each iteration regenerates the rejected side).
+
+![SpeechJudge Fig. 6 — original](images/source/speechjudge-fig6.png)
+*Original figure: SpeechJudge (arXiv 2511.07931), p. 10. Local-only file (not committed; copyright).*
 
 **What the evidence supports.** No source isolates "online vs offline" for conversational naturalness or style text with a learned judge. The supportable reading is:
 

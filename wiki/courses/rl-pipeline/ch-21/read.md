@@ -43,6 +43,8 @@ The card does not say whether the 123 runtime-elasticity events include resizes,
 
 > Interactive: [figures/elasticity.html](figures/elasticity.html) — Rocket's two-layer scheduling with resize and slice-failure events on an illustrative node pool, a timeline showing where each runtime setting and resize takes effect (after a training step, before a sampling operation, after the next checkpoint save), and the Table 1 elasticity vs fault-tolerance savings.
 
+![Elasticity in Rocket — static snapshot of the interactive figure](images/elasticity.png)
+
 ---
 
 ## §2 Compute elasticity: why inference resizes immediately and the learner does not
@@ -134,6 +136,9 @@ This is one run per arm over 100 steps; it shows a throughput gain with equal me
 ## §3 Placement: topology-aware and a spare learner slice
 
 **Topology-aware placement.** Rocket places components topology-aware on rack-scale Blackwell (p. 12). The card gives no detail of the placement rule beyond Fig. 7, "two-layer scheduling" (p. 12), whose content was not transcribed. The general reason for topology awareness in this design is that the learner's collectives and the MoE all-to-all of ch-07 run fastest within a rack-scale NVLink domain, so a learner slice that straddles domains is slower than one that does not. That is the standard motivation; the post's own stated reason is not in the card.
+
+![Rocket Fig. 7 — original](images/source/mai-rl-infrastructure-fig7.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 12. Local-only file (not committed; copyright).*
 
 **A spare learner slice.** Rocket keeps a spare node group sized to one learner slice (p. 12–13). The reason is not stated in the card. One consequence follows from ch-20: a learner-only recovery needs healthy GPUs in the right topology for the rebuilt learner. If a node failure removed part of a learner slice, the rebuild must either wait for the scheduler to return a replacement node or shrink the learner (which needs a checkpoint and a resharding). A pre-allocated spare slice of the right shape removes that wait. Read this as an inferred rationale.
 

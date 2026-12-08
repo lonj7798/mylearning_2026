@@ -29,6 +29,8 @@ The course taught mechanisms one at a time. A real run combines them, and the co
 
 > Interactive: [figures/capstone-worksheet.html](figures/capstone-worksheet.html) — this worksheet as a fillable page with per-section progress, answers saved in the browser, and Markdown export.
 
+![Capstone worksheet (the worksheet form; input fields are empty) — static snapshot of the interactive figure](images/capstone-worksheet.png)
+
 ---
 
 ## §0 Describe the setting
@@ -55,6 +57,12 @@ The course taught mechanisms one at a time. A real run combines them, and the co
 **Teaches:** ch-02, ch-08, ch-10.
 
 **Evidence.** Rocket's median rollout durations (Fig. 2, 1.13M rollouts from one production day): instruction following 2 min / 1 turn; tool use 12 min / 13 turns; web research 51 min / 89 turns; SWE 93 min / 249 turns ([[mai-rl-infrastructure]]). In Rocket's GRPO example the fastest rollout in a group waited 7.6 h for the slowest (Fig. 4). Multi-turn rollouts must keep the engine's token IDs and log-probs and never re-tokenize decoded text ([[tito-token-in-token-out]]).
+
+![Rocket Fig. 2 — original](images/source/mai-rl-infrastructure-fig2.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 4. Local-only file (not committed; copyright).*
+
+![Rocket Fig. 4 — original](images/source/mai-rl-infrastructure-fig4.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 6. Local-only file (not committed; copyright).*
 
 | Field | Your value |
 |---|---|
@@ -104,6 +112,9 @@ The course taught mechanisms one at a time. A real run combines them, and the co
 - MAI-Thinking-1: 5 gradient steps per inference update; drop rollouts more than 8 updates stale (40 steps) ([[mai-thinking-1]] Sec. 3.1.5).
 - AReaL default staleness η = 4 for coding and η = 8 for math ([[areal-async-rl]] §7.1); Olmo 3 max asynchrony 1 (7B Think) and 8 (others) ([[olmo-3-rl-pipeline]] Table 49).
 - More inference at fixed batch can increase staleness (p. 7); Rocket stays inference-bound by overallocating the learner (p. 7).
+
+![Rocket Fig. 3 — original](images/source/mai-rl-infrastructure-fig3.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 5. Local-only file (not committed; copyright).*
 
 | Field | Your value |
 |---|---|
@@ -239,6 +250,9 @@ The course taught mechanisms one at a time. A real run combines them, and the co
 
 **Evidence** ([[diversity-axes]]). User-simulator diversity is causal in one study: a single frozen GPT-5-mini user gave held-out τ²-Retail 46.1% at peak, returning toward 40.4%; persona-guided 49.2%; an ensemble of three 57.1%; population co-training 62.2% ([[simulator-collapse]] Table 1). τ²-bench pass^1 is near zero above 7 required actions ([[tau2-bench]] Fig. 5; observational). Multi-question prompts: observational evidence only ([[rest-multi-problem-stress]]).
 
+![Simulator-collapse Table 1 — original](images/source/simulator-collapse-table1.png)
+*Original figure: [[simulator-collapse]] (arXiv 2608.12253), p. 9. Local-only file (not committed; copyright).*
+
 | Axis | How you will measure it in the task set | Target range | Evidence that the axis matters |
 |---|---|---|---|
 | Customer personas and behavior (simulator diversity) | ____ | ____ | ____ |
@@ -297,6 +311,9 @@ The course taught mechanisms one at a time. A real run combines them, and the co
 **Teaches:** ch-20, ch-21.
 
 **Evidence.** Rocket's ladder: replica replacement → learner-only recovery (about 5 min; Table 1: n = 88, 7.07%) → in-job rebuild (n = 21, 0.42%) → cluster requeue; runtime elasticity n = 123, 9.88% ([[mai-rl-infrastructure]] p. 11–13). slime retains its serving cluster across trainer failures but resubmission is manual; AReaL relaunches the whole job up to 3 times; open-instruct raises on a 120 s weight-sync timeout (ch-20 §5).
+
+![Rocket Table 1 — original](images/source/mai-rl-infrastructure-table1.png)
+*Original figure: Rocket post (Microsoft AI, "RL infrastructure at Microsoft AI"), p. 11. Local-only file (not committed; copyright).*
 
 | Decision | Your choice | Why, at your scale |
 |---|---|---|
