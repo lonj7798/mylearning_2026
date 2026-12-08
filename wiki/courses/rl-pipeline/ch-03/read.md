@@ -91,6 +91,22 @@ T − v = (s − v) + (T − s)
 
 The first bracket is the sampler lag. The second is the number of learner steps that pass between generation and training. If steps take a constant time Δt, then T − s = (t_trained − t_generated) / Δt. The identity is exact in step units. Only the conversion of the second term to wall-clock time needs the constant-Δt assumption. When Δt varies (for example, steps get slower as responses get longer), use step counts directly.
 
+**Worked example: following one token.** All three symbols are learner step numbers; the learner's step counter serves as the clock. v = 104 and T = 127 match the slowest rollout's first tokens in Fig. 4 (§3). s = 106 is an illustrative value, because the post does not report the learner's step at each generation time.
+
+| Moment | Event | Recorded value |
+|---|---|---|
+| ① | The learner finishes step 104 and sends those weights to the sampler | |
+| ② | The learner keeps going and is now running step 106 | |
+| ③ | At this moment the sampler, still holding step-104 weights, generates token X | **v = 104** (version that generated X), **s = 106** (learner step at generation) |
+| ④ | The rollout continues, then waits for its GRPO siblings, then waits in the controller queue | |
+| ⑤ | The learner trains on token X in step 127 | **T = 127** (step that trains on X) |
+
+- staleness = T − v = 127 − 104 = **23**: how many steps separate the policy that produced X from the policy that trains on it.
+- sampler lag = s − v = 106 − 104 = **2**: how far the sampler was already behind at generation, set by the weight-refresh interval (ch-05).
+- generation-to-training gap = T − s = 127 −106 = **21**: how many steps the learner advanced while X waited, set by rollout length, group waiting and queueing (ch-04).
+
+2 + 21 = 23. The split tells you which lever to pull: a large first term points to weight transfer, a large second term to rollout duration and group waiting.
+
 ### 2.3 What each term depends on
 
 | Term | Set by | Bounded by | Lever (chapter) |

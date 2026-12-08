@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staleness (정책 버전 지연) 타임라인</title>
+<style>
+:root{
+  --bg:#fbfbfa; --fg:#1d1d1f; --muted:#5f6368; --panel:#ffffff; --line:#c9ccd1;
+  --v0:#c6dbef; --v1:#9ecae1; --v2:#6baed6; --v3:#4292c6; --v4:#2171b5; --v5:#08519c;
+  --lag:#e6550d; --wait:#756bb1; --grade:#bdbdbd; --queue:#d9d9d9; --hl:#d93025; --accent:#1a73e8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#17181a; --fg:#e8eaed; --muted:#a0a4aa; --panel:#202124; --line:#3c4043;
+    --v0:#1c3550; --v1:#22476b; --v2:#2a5a87; --v3:#336ea3; --v4:#3d83c0; --v5:#4b98da;
+    --lag:#fd8d3c; --wait:#9e9ac8; --grade:#5f6368; --queue:#4a4d52; --hl:#ff7a6b; --accent:#8ab4f8;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#17181a; --fg:#e8eaed; --muted:#a0a4aa; --panel:#202124; --line:#3c4043;
+  --v0:#1c3550; --v1:#22476b; --v2:#2a5a87; --v3:#336ea3; --v4:#3d83c0; --v5:#4b98da;
+  --lag:#fd8d3c; --wait:#9e9ac8; --grade:#5f6368; --queue:#4a4d52; --hl:#ff7a6b; --accent:#8ab4f8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 2px}
+h2{font-size:16px;margin:0 0 6px}
+p.sub,.note{color:var(--muted);font-size:13px;margin:0 0 10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:12px 0}
+svg{width:100%;height:auto;display:block}
+.axis text{fill:var(--muted);font-size:11px}
+.axis line{stroke:var(--line)}
+.lbl{fill:var(--fg);font-size:12px}
+.small{fill:var(--muted);font-size:10.5px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:8px 0}
+input[type=range]{width:280px;max-width:100%}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.kv b{display:block;font-size:20px}
+.kv span{color:var(--muted);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+th{color:var(--muted);font-weight:600}
+label{font-size:13px}
+code{font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+<h1>한 GRPO 그룹의 Staleness (정책 버전 지연) — Rocket Fig. 4</h1>
+<p class="sub">‘RL infrastructure at Microsoft AI’ (2026년 11월)의 Fig. 4와 6–7쪽에 나온 수치를 사용했다. Sampler (샘플러)는 Learner Step (학습기 스텝) 4회마다 새 가중치를 받는다 (Step 104, 108, 112, 116, 120, 124). 가장 느린 Rollout (롤아웃)은 784턴에 걸쳐 진행됐다. Rollout들은 각각 첫 추론 요청 전까지 24분을 기다렸다. 가장 빠른 Rollout은 가장 느린 Rollout을 7.6시간 기다렸고, 완료 시점이 중간인 Rollout은 5.6시간 기다렸다. 그룹은 Controller (제어기) 대기열에서 12초를 보낸 뒤 Step 127에서 함께 학습에 사용됐다. 그 Step에는 3분이 걸렸다. 원문은 턴마다 언제 실행됐는지 밝히지 않으므로 각 4스텝 구간 안에서의 막대 위치는 도식으로 나타냈다.</p>
+
+<div class="panel">
+<h2>1. 가장 느린 Rollout에서 토큰 하나를 선택하기</h2>
+<div class="row">
+  <label for="s">토큰이 생성될 때의 Learner Step <b id="sval"></b></label>
+  <input id="s" type="range" min="104" max="125" step="1" value="105" aria-label="생성 시점의 학습기 스텝">
+  <label><input type="checkbox" id="conv"> Step 127에서 Learner 버전을 126으로 간주</label>
+</div>
+<svg id="tl" viewBox="0 0 940 230" role="img" aria-label="학습기 스텝 단위 타임라인"></svg>
+<div class="kv">
+  <div><b id="kv-v"></b><span>Sampler의 가중치 버전 v (4스텝마다 갱신)</span></div>
+  <div><b id="kv-lag" style="color:var(--lag)"></b><span>Sampler Lag (샘플러 지연) = s − v (Rocket은 0–3스텝)</span></div>
+  <div><b id="kv-wait" style="color:var(--wait)"></b><span>생성부터 학습까지 경과한 스텝 = T − s</span></div>
+  <div><b id="kv-tot"></b><span>Staleness = T − v</span></div>
+</div>
+<p class="note">T − v = (s − v) + (T − s)가 성립한다. 학습 시점 T를 고정하면 총 Staleness는 생성에 사용한 가중치 버전 v에만 좌우된다. Weight Sync (가중치 동기화)를 빠르게 하면 주황색 항만 줄일 수 있다 (ch-05). Rollout 실행 우선순위, 실패한 Rollout 제거, 추론이 병목이 되도록 하는 자원 배분은 보라색 항을 줄이는 방법이다 (ch-04). 원문에서 Step 127의 Learner 버전을 126으로 세는지 127로 세는지 밝히지 않아 두 경우를 모두 계산할 수 있게 했다.</p>
+</div>
+
+<div class="panel">
+<h2>2. 빠른 Rollout이 가장 느린 Rollout을 기다리는 시간</h2>
+<p class="note">원문은 Learner Step 간격 Δt를 명시하지 않았다. 그림의 가로축은 12시간이며 첫 24분을 빼고도 Step 108부터 Step 127까지의 간격 19개가 들어간다. 따라서 Δt의 상한은 11.6시간 / 19 ≈ 37분이다. 이 상한을 사용하면 대기 시간에 해당하는 Learner Step 수의 <i>최솟값</i>을 얻는다. Δt가 짧을수록 같은 시간 동안 더 많은 Step이 지나간다.</p>
+<div class="row">
+  <label for="dt">가정한 Δt (분) <b id="dtval"></b></label>
+  <input id="dt" type="range" min="5" max="37" step="1" value="37" aria-label="학습기 스텝 간격 (분)">
+</div>
+<table>
+  <thead><tr><th>단계</th><th>실제 경과 시간 (출처)</th><th>Staleness가 증가하는가?</th><th>이 Δt에서의 학습기 스텝</th></tr></thead>
+  <tbody id="tb"></tbody>
+</table>
+<svg id="bars" viewBox="0 0 940 120" role="img" aria-label="스텝으로 환산한 대기 시간" style="margin-top:8px"></svg>
+</div>
+
+<div class="panel">
+<h2>도표 읽기</h2>
+<p class="note" style="color:var(--fg)">한 Trajectory (궤적) 안에서도 Staleness는 앞쪽 턴의 약 23스텝 (Step 104 가중치)에서 마지막 턴의 약 3스텝 (Step 124 가중치)까지 줄어든다. 이 가운데 Sampler Lag는 최대 3스텝이다. 나머지는 Rollout 자체의 진행 시간과, 더 빨리 끝난 Rollout이 같은 그룹의 가장 느린 Rollout을 기다린 시간에서 생긴다. Rocket은 Learner에 여유 자원을 할당하므로 Controller 대기열에서 보낸 시간은 12초에 그친다.</p>
+</div>
+</main>
+<script>
+(function(){
+const NS="http://www.w3.org/2000/svg";
+function el(n,a,txt){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e;}
+const S0=104,S1=127,X0=60,X1=900;
+const X=s=>X0+(s-S0)/(S1+1-S0)*(X1-X0);
+const versions=[104,108,112,116,120,124];
+const vcol=["--v0","--v1","--v2","--v3","--v4","--v5"];
+const tl=document.getElementById("tl");
+const sIn=document.getElementById("s"), conv=document.getElementById("conv");
+function verOf(s){return Math.min(124,104+4*Math.floor((s-104)/4));}
+function drawTL(){
+  const s=+sIn.value, T=conv.checked?126:127, v=verOf(s);
+  tl.innerHTML="";
+  // version bands
+  versions.forEach((vv,i)=>{
+    const a=vv, b=(i<5?vv+4:127);
+    tl.appendChild(el("rect",{x:X(a),y:20,width:X(b)-X(a),height:22,fill:"var("+vcol[i]+")"}));
+    tl.appendChild(el("text",{x:(X(a)+X(b))/2,y:35,"text-anchor":"middle",class:"lbl",style:i>=3?"fill:#fff":""},"v"+vv));
+  });
+  tl.appendChild(el("text",{x:X0-6,y:35,"text-anchor":"end",class:"small"},"샘플러"));
+  // slowest rollout bar
+  const y=80;
+  tl.appendChild(el("text",{x:X0-6,y:y+15,"text-anchor":"end",class:"small"},"가장 느림"));
+  versions.forEach((vv,i)=>{
+    const a=vv, b=(i<5?vv+4:125);
+    tl.appendChild(el("rect",{x:X(a),y:y,width:X(b)-X(a)-1,height:22,fill:"var("+vcol[i]+")"}));
+  });
+  tl.appendChild(el("rect",{x:X(125),y:y,width:X(127)-X(125)-1,height:22,fill:"var(--grade)","stroke-dasharray":"3 2",stroke:"var(--muted)"}));
+  tl.appendChild(el("text",{x:(X(125)+X(127))/2,y:y+15,"text-anchor":"middle",class:"small"},"채점"));
+  tl.appendChild(el("rect",{x:X(127),y:y,width:X(128)-X(127)-1,height:22,fill:"var(--hl)"}));
+  tl.appendChild(el("text",{x:(X(127)+X(128))/2,y:y+15,"text-anchor":"middle",class:"small",style:"fill:#fff"},"학습"));
+  tl.appendChild(el("text",{x:X(104),y:y-6,class:"small"},"첫 요청까지 24분 대기 (Staleness 없음) · 가중치 버전 6개에 걸친 784턴"));
+  // token marker
+  const xm=X(s)+ (X(s+1)-X(s))/2;
+  tl.appendChild(el("line",{x1:xm,y1:y-2,x2:xm,y2:y+26,stroke:"var(--hl)","stroke-width":3}));
+  // decomposition bar
+  const yb=140;
+  tl.appendChild(el("text",{x:X0-6,y:yb+14,"text-anchor":"end",class:"small"},"토큰"));
+  tl.appendChild(el("rect",{x:X(v),y:yb,width:Math.max(0,X(s)-X(v)),height:20,fill:"var(--lag)"}));
+  tl.appendChild(el("rect",{x:X(s),y:yb,width:X(T)-X(s),height:20,fill:"var(--wait)"}));
+  if(s>v) tl.appendChild(el("text",{x:(X(v)+X(s))/2,y:yb+34,"text-anchor":"middle",class:"small"},"지연 "+(s-v)));
+  tl.appendChild(el("text",{x:(X(s)+X(T))/2,y:yb+14,"text-anchor":"middle",class:"lbl",style:"fill:#fff"},"생성 → 학습 "+(T-s)+"스텝"));
+  // axis
+  const g=el("g",{class:"axis"});
+  for(let k=104;k<=127;k++){
+    const x=X(k);
+    g.appendChild(el("line",{x1:x,y1:190,x2:x,y2:k%4===0||k===127?198:194}));
+    if(k%4===0||k===127) g.appendChild(el("text",{x:x,y:212,"text-anchor":"middle"},k));
+  }
+  g.appendChild(el("line",{x1:X0,y1:190,x2:X(128),y2:190}));
+  g.appendChild(el("text",{x:X1/2+30,y:228,"text-anchor":"middle"},"학습기 스텝"));
+  tl.appendChild(g);
+  document.getElementById("sval").textContent=s;
+  document.getElementById("kv-v").textContent="v"+v;
+  document.getElementById("kv-lag").textContent=(s-v)+"스텝";
+  document.getElementById("kv-wait").textContent=(T-s)+"스텝";
+  document.getElementById("kv-tot").textContent=(T-v)+"스텝";
+}
+const dtIn=document.getElementById("dt");
+function drawWait(){
+  const dt=+dtIn.value; document.getElementById("dtval").textContent=dt+(dt===37?" (상한)":"");
+  const rows=[
+    ["첫 요청 전 대기","24분 (7쪽)","아니요 (토큰 생성 전)",0,24],
+    ["가장 빠른 Rollout이 가장 느린 Rollout을 기다린 시간","7.6시간 (Fig. 4)","예",7.6*60/dt,7.6*60],
+    ["완료 시점이 중간인 Rollout의 대기","5.6시간 (Fig. 4)","예",5.6*60/dt,5.6*60],
+    ["그룹의 Controller 대기열 대기","12초 (Fig. 4, 7쪽)","예",0.2/dt,0.2],
+    ["Step 127 학습","3분 (Fig. 4)","— (이때 그룹을 학습에 사용)",null,3]
+  ];
+  const tb=document.getElementById("tb"); tb.innerHTML="";
+  rows.forEach(r=>{const tr=document.createElement("tr");
+    tr.innerHTML="<td>"+r[0]+"</td><td>"+r[1]+"</td><td>"+r[2]+"</td><td>"+(r[3]===null?"—":(r[3]<0.1?r[3].toFixed(3):r[3].toFixed(1)))+"</td>";tb.appendChild(tr);});
+  const b=document.getElementById("bars"); b.innerHTML="";
+  const max=7.6*60/5, W=760, x0=170;
+  [["가장 빠른 Rollout",7.6*60/dt],["완료 시점이 중간인 Rollout",5.6*60/dt],["Controller 대기열",0.2/dt]].forEach((r,i)=>{
+    const y=12+i*34;
+    b.appendChild(el("text",{x:x0-8,y:y+15,"text-anchor":"end",class:"lbl"},r[0]));
+    b.appendChild(el("rect",{x:x0,y:y,width:Math.max(1,r[1]/max*W),height:20,fill:"var(--wait)"}));
+    b.appendChild(el("text",{x:x0+Math.max(1,r[1]/max*W)+6,y:y+15,class:"small"},r[1]<0.1?r[1].toFixed(3)+"스텝":r[1].toFixed(1)+"스텝"));
+  });
+}
+sIn.addEventListener("input",drawTL); conv.addEventListener("change",drawTL); dtIn.addEventListener("input",drawWait);
+drawTL(); drawWait();
+})();
+</script>
+</body>
+</html>
